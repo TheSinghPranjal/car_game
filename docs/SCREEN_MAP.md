@@ -7,7 +7,7 @@ Landscape only. Screens live in `lib/features/`, shared widgets in `lib/ui/`, co
 | Splash | `onboarding/onboarding.dart` | Loading, retry when game data fails |
 | New career | same | Driver name, first car and colour |
 | How to play | same | Controls and goals; again from Settings › About |
-| Home | `home/home_screen.dart` | Your car, next event, rank, credits, five sections |
+| Home | `home/home_screen.dart` | Your car, the next race with its rules and rewards, rank, credits, five captioned sections |
 | World map | `world/world_screen.dart` | Eight cities, share won, rank needed |
 | City | `world/city_screen.dart` | Events by type, best results, locks, free drive by track |
 | Event | `world/event_screen.dart` | Route map, rules, purse, rival, prize car, time of day, car change |

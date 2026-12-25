@@ -114,6 +114,17 @@ void main() {
     }
   }
 
+  testWidgets('home explains the next race and leads to it', (tester) async {
+    final container = await show(tester, const HomeScreen(), save: driver());
+    final race = CareerService(catalog).nextRace(container.read(gameProvider).save!);
+    expect(find.text('Your first race'), findsOneWidget);
+    expect(find.text(race.name), findsOneWidget);
+    expect(find.text(modeRules[race.mode]!), findsOneWidget);
+    await tester.tap(find.text('Race'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EventScreen), findsOneWidget);
+  });
+
   testWidgets('every settings section opens', (tester) async {
     await show(tester, const SettingsScreen(), save: driver());
     for (final name in ['Controls', 'Driving and view', 'Sound', 'Saved career', 'About']) {

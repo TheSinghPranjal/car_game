@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { Water } from "three/addons/objects/Water.js";
-import { makeWaterNormals } from "./textures.js";
+import { baked } from "./baked.js";
 
 /** Lakes and harbours. `level` overrides the city's water height; `reflective` picks the mirrored shader. */
 export function buildFlowWater(scene, city, { size, x, y, z, frozen = false, reflective = true }) {
@@ -15,7 +15,7 @@ export function buildFlowWater(scene, city, { size, x, y, z, frozen = false, ref
     mesh = new Water(geo, {
       textureWidth: 256,
       textureHeight: 256,
-      waterNormals: makeWaterNormals(),
+      waterNormals: baked("water_normal"),
       sunDirection: new THREE.Vector3(0, 1, 0),
       sunColor: 0xffffff,
       waterColor: 0x0d3b55,

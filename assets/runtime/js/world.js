@@ -4,7 +4,6 @@ import { roadProfile } from "./road_profile.js";
 import { gateDistance, makeCourse } from "./race.js";
 import { StreetLighting } from "./render/lighting.js";
 import { foliageParts } from "./render/foliage.js";
-import { makeGroundMaps } from "./render/textures.js";
 import { buildFlowWater, updateWater } from "./render/water.js";
 import { layoutFor, lotsInChunk, onCityStreet, secondarySegments } from "./city_layout.js";
 import { buildBarrierRun, buildBollard, buildCheckpointGate, buildRoadSign, buildStartGantry } from "./render/props.js";
@@ -33,6 +32,18 @@ export function presetConfig(name) {
   return PRESET[name] || PRESET.high;
 }
 
+/** Baked ground for each kind of place. */
+const GROUND = {
+  coastal_metro: "concrete", port: "concrete", industrial: "gravel", desert: "sand",
+  countryside: "grass", old_quarter: "cobble", canyon: "redrock", alpine: "snow",
+};
+const GROUND_TILE = 12.8;
+const ROAD_TILE = 18;
+const PAVING_TILE = 4;
+
+/** Slow drift in brightness across the land, so the ground tile never reads as a pattern. */
+const landTone = (x, z) => 0.95 + 0.07 * Math.sin(x * 0.031 + Math.sin(z * 0.017) * 2.1) + 0.06 * Math.sin(z * 0.043 + Math.sin(x * 0.023) * 1.7);
+
 const partsFromGroup = (group) => group.children.map((m) => ({ geometry: m.geometry, material: m.material, castShadow: m.castShadow }));
 
 export class World {
@@ -59,7 +70,7 @@ export class World {
     this.lanes = [];
     this.tokens = [];
     this.lighting = new StreetLighting(scene, renderer, this.preset, this.graphics, timeOfDay, cycle);
-    this.groundMat = new THREE.MeshStandardMaterial({ color: ["coastal_metro", "industrial", "port"].includes(city.theme) ? 0xb0b0b0 : 0xffffff, map: makeGroundMaps(city.ground).color, roughness: 1 });
+    this.groundMat = getMaterial(`ground:${GROUND[city.theme] || "concrete"}`);
 
     this._buildProfile();
     this._buildRoad();
@@ -179,14 +190,14 @@ export class World {
       if (o.isInstancedMesh) o.dispose();
       if (o.geometry && !o.userData.sharedGeometry) o.geometry.dispose();
     });
-    this.groundMat.map.dispose();
-    this.groundMat.dispose();
   }
 
   /* ------------------------------------------------------------ road */
 
-  /** points: [{x, z, tx, tz, y, d}] where y is the finished surface height and d the distance run. */
-  _ribbon(points, half, material) {
+  /** points: [{x, z, tx, tz, y, d}] where y is the finished surface height and d the distance run. A road spans its tile's width; paving keeps its slabs true to size. */
+  _ribbon(points, half, material, paved = false) {
+    const across = paved ? (half * 2) / PAVING_TILE : 1;
+    const along = paved ? PAVING_TILE : ROAD_TILE;
     const positions = [];
     const uvs = [];
     const colors = [];
@@ -194,7 +205,7 @@ export class World {
     points.forEach((p, i) => {
       for (const s of [1, -1]) {
         positions.push(p.x - p.tz * half * s, p.y, p.z + p.tx * half * s);
-        uvs.push(s > 0 ? 1 : 0, p.d / 9);
+        uvs.push(s > 0 ? across : 0, p.d / along);
         colors.push(1, 1, 1);
       }
       if (i < points.length - 1) {
@@ -236,7 +247,7 @@ export class World {
     const pts = this._roadPoints();
     this.roadPoints = pts;
     const half = this.half;
-    this.root.add(this._ribbon(pts.map((p) => ({ ...p, y: p.h + WALK_LIFT })), half + 2.3, getMaterial("paving")));
+    this.root.add(this._ribbon(pts.map((p) => ({ ...p, y: p.h + WALK_LIFT })), half + 2.3, getMaterial("paving"), true));
     this.root.add(this._ribbon(pts.map((p) => ({ ...p, y: p.h + ROAD_LIFT })), half, getMaterial(`road:${this.surface}`)));
 
     const props = new Instancer();
@@ -300,7 +311,7 @@ export class World {
       let run = [];
       const flush = () => {
         if (run.length >= 3) {
-          this.root.add(this._ribbon(run.map((p) => ({ ...p, y: p.h + 0.13 + lift })), seg.width * 0.5 + layout.sidewalk, walk));
+          this.root.add(this._ribbon(run.map((p) => ({ ...p, y: p.h + 0.13 + lift })), seg.width * 0.5 + layout.sidewalk, walk, true));
           this.root.add(this._ribbon(run.map((p) => ({ ...p, y: p.h + STREET_LIFT + lift })), seg.width * 0.5, road));
           const clear = run.filter((p) => p.gap > this.half + 9);
           if (clear.length * 4 > 48 && clear.length === run.lastIndexOf(clear[clear.length - 1]) - run.indexOf(clear[0]) + 1) candidates.push({ index, pts: clear, across: Math.abs(tx) > 0.5 });
@@ -467,7 +478,16 @@ export class World {
     const pos = geo.attributes.position;
     const ox = (ix + 0.5) * CHUNK;
     const oz = (iz + 0.5) * CHUNK;
-    for (let i = 0; i < pos.count; i++) pos.setY(i, this.height(pos.getX(i) + ox, pos.getZ(i) + oz));
+    const uv = geo.attributes.uv;
+    const tones = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i) + ox;
+      const z = pos.getZ(i) + oz;
+      pos.setY(i, this.height(x, z));
+      uv.setXY(i, (uv.getX(i) * CHUNK) / GROUND_TILE, (uv.getY(i) * CHUNK) / GROUND_TILE);
+      tones.fill(landTone(x, z), i * 3, i * 3 + 3);
+    }
+    geo.setAttribute("color", new THREE.BufferAttribute(tones, 3));
     geo.computeVertexNormals();
     const ground = new THREE.Mesh(geo, this.groundMat);
     ground.position.set(ox, 0, oz);

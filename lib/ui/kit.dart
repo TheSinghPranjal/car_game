@@ -78,7 +78,10 @@ class RushPage extends StatelessWidget {
 }
 
 class Wallet extends ConsumerWidget {
-  const Wallet({super.key});
+  const Wallet({super.key, this.labelled = false});
+
+  /// Spells out what the number is, for the home screen.
+  final bool labelled;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -92,6 +95,7 @@ class Wallet extends ConsumerWidget {
           const Icon(Icons.toll, color: Rush.amber, size: 20),
           const SizedBox(width: 6),
           Text(credits(save.credits), style: Rush.strong.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+          if (labelled) const Text(' credits', style: Rush.small),
         ],
       ),
     );

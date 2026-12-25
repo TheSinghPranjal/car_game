@@ -16,7 +16,16 @@ flutter run -d chrome
 ```bash
 flutter analyze
 flutter test
-node --test tool/runtime_sim_test.mjs tool/runtime_world_test.mjs
+node --test tool/runtime_sim_test.mjs tool/runtime_world_test.mjs tool/baked_textures_test.mjs
+```
+
+## Artwork
+
+World textures and menu pictures are generated, then committed. Both need Google Chrome.
+
+```bash
+node tool/bake_textures.mjs          # assets/runtime/textures, after editing tool/bake/
+node tool/render_art.mjs             # car and city pictures, after changing how the game looks
 ```
 
 ## Android / iOS

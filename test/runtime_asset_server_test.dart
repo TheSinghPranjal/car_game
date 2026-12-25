@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 class _FakeBundle extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) async {
+    if (key == 'assets/runtime/textures/paving_color.webp') return ByteData(4);
     if (key != 'assets/runtime/js/main.js') throw StateError('missing $key');
     return ByteData.sublistView(utf8.encode('export {};'));
   }
@@ -33,6 +34,10 @@ void main() {
     expect(ok.statusCode, 200);
     expect(ok.headers.contentType!.mimeType, 'text/javascript');
     expect(await utf8.decodeStream(ok), 'export {};');
+
+    final texture = await (await client.getUrl(page.resolve('/textures/paving_color.webp'))).close();
+    expect(texture.headers.contentType!.mimeType, 'image/webp');
+    await texture.drain<void>();
 
     final missing = await (await client.getUrl(page.resolve('/js/nope.js'))).close();
     expect(missing.statusCode, 404);

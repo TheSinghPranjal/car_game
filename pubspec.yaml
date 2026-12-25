@@ -31,6 +31,7 @@ flutter:
     - assets/runtime/js/
     - assets/runtime/js/render/
     - assets/runtime/data/
+    - assets/runtime/textures/
     - assets/runtime/vendor/
     - assets/runtime/vendor/addons/postprocessing/
     - assets/runtime/vendor/addons/shaders/

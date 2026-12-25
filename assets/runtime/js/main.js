@@ -7,6 +7,7 @@ import {
   medalFor, medalTimes, soloPosition, gridPose, gateDistance, createProgress, trackProgress, lapOf, placeOf,
 } from "./race.js";
 import { World } from "./world.js";
+import { bakedReady, setTextureQuality } from "./render/baked.js";
 import { buildCarMesh } from "./render/vehicles.js";
 import { RaceCamera } from "./camera.js";
 import { InputState } from "./input.js";
@@ -161,6 +162,8 @@ async function launch(payload) {
       if (id === launchId) emit("session.loaded", { mode });
       return;
     }
+    await bakedReady(renderer);
+    if (id !== launchId) return;
     renderer.setRenderTarget(composer ? composer.passes[0].target : null);
     const compiled = renderer.compileAsync(scene, camera);
     renderer.setRenderTarget(null);
@@ -240,6 +243,7 @@ function build(payload) {
     opponents.forEach((op, i) => (op.slot = i));
   }
 
+  setTextureQuality(graphics);
   world = new World(scene, {
     city, track, graphics, renderer,
     timeOfDay: payload.timeOfDay || "day",
@@ -877,11 +881,11 @@ for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type,
 canvas.addEventListener("wheel", (e) => studio?.zoomBy(e.deltaY > 0 ? 1.06 : 0.94), { passive: true });
 
 /** Used by tool/render_art.mjs: a car on a transparent background, as a data URL. */
-window.streetRushArt = (carId, paint, yaw = 0.72) => {
+window.streetRushArt = (carId, paint, yaw = 0.72, zoom = 0.88) => {
   const art = new Studio(renderer, { backdrop: false });
   const def = byId(catalog.cars.cars, carId);
   art.setCar(def, { paint });
-  art.zoom = 0.88;
+  art.zoom = zoom;
   art.yaw = yaw;
   art.pitch = 0.16;
   art.spin = 0;

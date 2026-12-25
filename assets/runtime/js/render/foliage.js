@@ -1,14 +1,17 @@
 import * as THREE from "three";
 import { mulberry32 } from "../math.js";
 import { partsOf } from "./geo.js";
-import { makeBarkMaps, makeLeafAlpha, makeRockMaps } from "./textures.js";
+import { baked } from "./baked.js";
+import { getMaterial } from "./surfaces.js";
 
-const bark = makeBarkMaps();
-const barkMat = new THREE.MeshStandardMaterial({ map: bark.color, bumpMap: bark.displacement, bumpScale: 2, roughness: 0.9, vertexColors: true });
-const leafMat = new THREE.MeshStandardMaterial({ alphaMap: makeLeafAlpha(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true });
 const needleMat = new THREE.MeshStandardMaterial({ roughness: 0.9, vertexColors: true });
 const cactusMat = new THREE.MeshStandardMaterial({ roughness: 0.85, vertexColors: true });
-const rockMat = new THREE.MeshStandardMaterial({ map: makeRockMaps().color, roughness: 0.95, vertexColors: true, flatShading: true });
+let leafMat = null;
+/** Made on first use, so the garage never downloads tree textures. */
+function leafMaterial() {
+  leafMat ??= new THREE.MeshStandardMaterial({ map: baked("leaves_color", { clamp: true }), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true });
+  return leafMat;
+}
 
 const VARIANTS = 4;
 const cache = new Map();
@@ -20,7 +23,7 @@ function template(name, draw) {
 
 function branch(b, from, dir, length, radius, depth, rng) {
   const tip = from.clone().addScaledVector(dir, length);
-  b.beam(barkMat, from.toArray(), tip.toArray(), radius * 2, 0xffffff);
+  b.beam(getMaterial("bark"), from.toArray(), tip.toArray(), radius * 2, 0xffffff);
   if (depth === 0) {
     const tone = [0x4a8a40, 0x3d7a3a, 0x5a9446][Math.floor(rng() * 3)];
     for (let i = 0; i < 4; i++) {
@@ -30,7 +33,7 @@ function branch(b, from, dir, length, radius, depth, rng) {
       const z = Math.sin(a) * r;
       const lean = (rng() - 0.5) * 1.2;
       const c = tip.clone().add(new THREE.Vector3((rng() - 0.5) * 0.8, (rng() - 0.3) * 0.7, (rng() - 0.5) * 0.8));
-      b.quad(leafMat, [c.x - x, c.y - r, c.z - z - lean], [c.x + x, c.y - r, c.z + z - lean], [c.x + x, c.y + r, c.z + z + lean], [c.x - x, c.y + r, c.z - z + lean], [0, 0, 1, 1], tone);
+      b.quad(leafMaterial(), [c.x - x, c.y - r, c.z - z - lean], [c.x + x, c.y - r, c.z + z - lean], [c.x + x, c.y + r, c.z + z + lean], [c.x - x, c.y + r, c.z - z + lean], [0, 0, 1, 1], tone);
     }
     return;
   }
@@ -49,7 +52,7 @@ export function foliageParts(kind, pick) {
     if (kind === "oak") branch(b, new THREE.Vector3(), new THREE.Vector3(0, 1, 0), 2.2, 0.17, 2, rng);
     else if (kind === "pine") {
       const h = 6 + rng() * 3;
-      b.cylinder(barkMat, 0, 0, 0, 0.2, 0.08, h * 0.9, 6);
+      b.cylinder(getMaterial("bark"), 0, 0, 0, 0.2, 0.08, h * 0.9, 6);
       for (let i = 0; i < 5; i++) {
         const t = i / 5;
         b.cylinder(needleMat, 0, h * (0.16 + t * 0.66), 0, (1 - t * 0.75) * 1.75, 0.06, h * 0.3, 8, i % 2 ? 0x2b5c3c : 0x234f33, { cap: false });
@@ -71,7 +74,7 @@ export function foliageParts(kind, pick) {
         const k = dent.get(key);
         return [p.getX(i) * k, p.getY(i) * k * 0.75 + 0.35, p.getZ(i) * k];
       };
-      for (let i = 0; i < p.count; i += 3) b.tri(rockMat, at(i), at(i + 1), at(i + 2), [0, 0, 1, 0, 0.5, 1]);
+      for (let i = 0; i < p.count; i += 3) b.tri(getMaterial("rock"), at(i), at(i + 1), at(i + 2), [0, 0, 1, 0, 0.5, 1]);
     }
   });
 }

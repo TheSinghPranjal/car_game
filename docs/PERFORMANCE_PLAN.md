@@ -17,7 +17,7 @@ These are goals, not measured device results. Physical profiling is a local foll
 - Cars on track: player + ≤7 AI + traffic pool.
 - Unique materials: shared city palette.
 - Geometry: procedural low-poly; instanced props.
-- Textures: canvas-generated atlases, no 4K maps.
+- Textures: baked WebP, 1K colour and normal maps, half-size on Low and Medium; the set stays under 12 MB.
 - JS heap: avoid per-frame allocations in hot loops (reuse vectors).
 
 ## Flutter

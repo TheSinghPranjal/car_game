@@ -14,77 +14,195 @@ import '../settings/settings_screen.dart';
 import '../world/event_screen.dart';
 import '../world/world_screen.dart';
 
+/// The hub: who you are, what you drive, what to race next, and where else to go.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final game = ref.watch(gameProvider);
-    final save = game.save;
-    final catalog = game.catalog;
-    if (save == null || catalog == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    final next = CareerService(catalog).nextRace(save);
-    final car = catalog.car(save.activeCarId);
+    if (game.save == null || game.catalog == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
     return Scaffold(
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          CityBackdrop(next.cityId, strength: 0.6),
-          SafeArea(
-            minimum: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF131D2E), Rush.bg]),
+        ),
+        child: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1280, maxHeight: 760),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(child: _RankCard()),
+                      const Wallet(labelled: true),
+                      const SizedBox(width: 6),
+                      IconButton(tooltip: 'Settings', icon: const Icon(Icons.settings), onPressed: () => open(context, const SettingsScreen())),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: _CarCard()),
+                        SizedBox(width: 10),
+                        Expanded(child: _RaceCard()),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      _Tab('World', 'Pick a city', Icons.public, () => open(context, const WorldScreen())),
+                      _Tab('Career', 'Your goals', Icons.emoji_events, () => open(context, const CareerScreen())),
+                      _Tab('Garage', 'Tune it up', Icons.garage, () => open(context, const GarageScreen())),
+                      _Tab('Shop', 'Buy cars', Icons.storefront, () => open(context, const ShopScreen())),
+                      _Tab('Friends', 'Same Wi-Fi', Icons.wifi_tethering, () => open(context, const LanHubScreen()), last: true),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The car you will race in. Opens the garage.
+class _CarCard extends ConsumerWidget {
+  const _CarCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final game = ref.watch(gameProvider);
+    final save = game.save!;
+    final catalog = game.catalog!;
+    final car = catalog.car(save.activeCarId);
+    final performance = performanceFor(catalog, save, car);
+    return Semantics(
+      button: true,
+      label: 'Your car, ${car.name}. Open garage',
+      child: Panel(
+        padding: EdgeInsets.zero,
+        onTap: () => open(context, const GarageScreen()),
+        child: DecoratedBox(
+          // A pool of light for the car to stand in.
+          decoration: const BoxDecoration(
+            gradient: RadialGradient(center: Alignment(0, 0.25), radius: 0.85, colors: [Color(0xFF33496B), Rush.panel]),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const Text('Your car', style: Rush.small),
+                Text(car.name, style: Rush.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Expanded(child: Center(child: CarArt(car.id))),
                 Row(
                   children: [
-                    const Expanded(child: _RankCard()),
-                    const Wallet(),
-                    const SizedBox(width: 6),
-                    IconButton(tooltip: 'Settings', icon: const Icon(Icons.settings), onPressed: () => open(context, const SettingsScreen())),
+                    Expanded(
+                      child: Text(
+                        '${performance.topKmh.round()} km/h top speed',
+                        style: Rush.small.copyWith(color: Rush.snow),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text('Open garage', style: Rush.small.copyWith(color: Rush.electric, fontWeight: FontWeight.w700)),
+                    const Icon(Icons.chevron_right, size: 18, color: Rush.electric),
                   ],
                 ),
-                Expanded(
-                  child: Row(
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The next event worth driving: where it is, how it works and what it pays.
+class _RaceCard extends ConsumerWidget {
+  const _RaceCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final game = ref.watch(gameProvider);
+    final save = game.save!;
+    final catalog = game.catalog!;
+    final race = CareerService(catalog).nextRace(save);
+    final won = save.raceRecords[race.id]?['bestPosition'] == 1;
+    final heading = save.racesFinished == 0 ? 'Your first race' : (won ? 'Race again' : 'Next race');
+    void go() => open(context, EventScreen(raceId: race.id));
+    return Panel(
+      padding: EdgeInsets.zero,
+      onTap: go,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CityArt(race.cityId),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x660A0E15), Color(0x330A0E15), Rush.panel], stops: [0, 0.3, 1]),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        flex: 6,
-                        child: Semantics(
-                          button: true,
-                          label: '${car.name}. Open garage',
-                          child: GestureDetector(
-                            onTap: () => open(context, const GarageScreen()),
-                            child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Center(child: CarArt(car.id))),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 4,
-                        child: SingleChildScrollView(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(next.name, style: Rush.display),
-                              const SizedBox(height: 4),
-                              Text('${modeNames[next.mode]} in ${catalog.city(next.cityId).name}', style: Rush.body),
-                              Text('Win ${credits(next.purse)} CR and ${next.reputation} REP', style: Rush.body.copyWith(color: Rush.amber)),
-                              const SizedBox(height: 14),
-                              RushButton('Race', large: true, icon: Icons.flag, onPressed: () => open(context, EventScreen(raceId: next.id))),
-                            ],
-                          ),
-                        ),
-                      ),
+                      Text(heading, style: Rush.small.copyWith(color: Rush.snow)),
+                      const Spacer(),
+                      Text(race.name, style: Rush.title.copyWith(fontSize: 24), maxLines: 1, overflow: TextOverflow.ellipsis),
                     ],
                   ),
                 ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 Row(
                   children: [
-                    _Tab('World', Icons.public, () => open(context, const WorldScreen())),
-                    _Tab('Career', Icons.emoji_events, () => open(context, const CareerScreen())),
-                    _Tab('Garage', Icons.garage, () => open(context, const GarageScreen())),
-                    _Tab('Shop', Icons.storefront, () => open(context, const ShopScreen())),
-                    _Tab('Friends', Icons.wifi_tethering, () => open(context, const LanHubScreen()), last: true),
+                    Icon(modeIcons[race.mode], size: 17, color: Rush.electric),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text('${modeNames[race.mode]} in ${catalog.city(race.cityId).name}', style: Rush.strong, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
                   ],
                 ),
+                const SizedBox(height: 2),
+                Text(modeRules[race.mode] ?? '', style: Rush.small, maxLines: 2, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 5),
+                Text.rich(
+                  TextSpan(
+                    text: 'Win ',
+                    children: [
+                      TextSpan(text: '${credits(race.purse)} credits', style: const TextStyle(color: Rush.amber, fontWeight: FontWeight.w700)),
+                      const TextSpan(text: ' and '),
+                      TextSpan(text: '${race.reputation} reputation', style: const TextStyle(color: Rush.green, fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                  style: Rush.small.copyWith(color: Rush.snow),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 8),
+                RushButton('Race', expand: true, icon: Icons.flag, onPressed: go),
               ],
             ),
           ),
@@ -138,21 +256,22 @@ class RankProgress extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          next == null ? rank.name : '${rank.name}  ·  ${credits(next.reputation - save.reputation)} REP to ${next.name}',
+          next == null ? rank.name : '${rank.name}  ·  ${credits(next.reputation - save.reputation)} reputation to ${next.name}',
           style: Rush.small.copyWith(color: Rush.snow),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: 5),
-        Meter(fill, color: Rush.amber),
+        Meter(fill, color: Rush.green),
       ],
     );
   }
 }
 
 class _Tab extends StatelessWidget {
-  const _Tab(this.label, this.icon, this.onTap, {this.last = false});
+  const _Tab(this.label, this.caption, this.icon, this.onTap, {this.last = false});
   final String label;
+  final String caption;
   final IconData icon;
   final VoidCallback onTap;
   final bool last;
@@ -163,15 +282,22 @@ class _Tab extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.only(right: last ? 0 : 8),
         child: Panel(
-          color: const Color(0xE6121A27),
-          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
           onTap: onTap,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(icon, size: 21, color: Rush.electric),
               const SizedBox(width: 7),
-              Flexible(child: Text(label, style: Rush.strong, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: Rush.strong, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(caption, style: Rush.small.copyWith(fontSize: 11.5), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

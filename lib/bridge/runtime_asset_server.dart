@@ -23,6 +23,7 @@ class RuntimeAssetServer {
     'json': 'application/json; charset=utf-8',
     'png': 'image/png',
     'jpg': 'image/jpeg',
+    'webp': 'image/webp',
   };
 
   Future<Uri> start() async {

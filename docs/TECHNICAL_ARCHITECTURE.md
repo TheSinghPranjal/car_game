@@ -63,6 +63,7 @@ Existing platform folders (`android/`, `ios/`, `web/`, desktop) are preserved an
 | Modular buildings (instanced wall, window, shop and roof pieces) | `modular.js` | all |
 | Global illumination (irradiance probe volume, re-baked as the sun moves) | `gi.js` | all, probe count varies |
 | Day/night cycle (24 h in 5 minutes) | `lighting.js` | all |
+| Baked surfaces: colour, normal, occlusion/roughness/metalness | `baked.js`, `surfaces.js` | all, half size on low and medium |
 | Emissive windows, shops and lane paint | `surfaces.js` | all |
 | Clear coat paint | `vehicles.js` | all |
 | Screen space reflections, motion blur | `effects.js`, `post.js` | not low |
