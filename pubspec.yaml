@@ -15,6 +15,7 @@ dependencies:
   webview_flutter: ^4.13.0
   material_ui: ^1.14.0
   web: ^1.1.2
+  web_socket_channel: ^3.0.3
 
 dev_dependencies:
   flutter_test:
@@ -28,6 +29,11 @@ flutter:
     - assets/runtime/
     - assets/runtime/css/
     - assets/runtime/js/
+    - assets/runtime/js/render/
     - assets/runtime/data/
     - assets/runtime/vendor/
+    - assets/runtime/vendor/addons/postprocessing/
+    - assets/runtime/vendor/addons/shaders/
+    - assets/runtime/vendor/addons/objects/
+    - assets/runtime/vendor/addons/math/
     - assets/branding/

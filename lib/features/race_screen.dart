@@ -6,6 +6,7 @@ import '../bridge/runtime_host.dart';
 import '../bridge/session_messages.dart';
 import '../core/theme.dart';
 import '../domain/career_service.dart';
+import '../domain/lan_race/lan_lobby.dart';
 
 class RaceScreen extends ConsumerStatefulWidget {
   const RaceScreen({
@@ -14,12 +15,20 @@ class RaceScreen extends ConsumerStatefulWidget {
     required this.cityId,
     required this.trackId,
     this.raceId,
+    this.timeOfDay,
+    this.lanUrl,
+    this.lanPlayerId,
+    this.lanPeers,
   });
 
   final String mode;
   final String cityId;
   final String trackId;
   final String? raceId;
+  final String? timeOfDay;
+  final String? lanUrl;
+  final String? lanPlayerId;
+  final List<LanPlayer>? lanPeers;
 
   @override
   ConsumerState<RaceScreen> createState() => _RaceScreenState();
@@ -56,6 +65,14 @@ class _RaceScreenState extends ConsumerState<RaceScreen> {
       },
       masterVolume: (settings['masterVolume'] as num?)?.toDouble() ?? 0.7,
       musicVolume: (settings['musicVolume'] as num?)?.toDouble() ?? 0.35,
+      timeOfDay: widget.timeOfDay ?? '${settings['timeOfDay'] ?? 'day'}',
+      lan: widget.lanUrl == null
+          ? null
+          : {
+              'url': widget.lanUrl,
+              'playerId': widget.lanPlayerId,
+              'peers': (widget.lanPeers ?? []).map((p) => p.toJson()).toList(),
+            },
     );
   }
 
@@ -68,7 +85,10 @@ class _RaceScreenState extends ConsumerState<RaceScreen> {
       setState(() => _status = '');
     }
     if (msg.type == 'session.raceCompleted' || msg.type == 'session.raceFailed') {
-      if (widget.mode == 'freedrive' || widget.mode == 'showroom') return;
+      if (widget.mode == 'freedrive' || widget.mode == 'showroom' || widget.mode == 'lan') {
+        setState(() => _result = msg.payload);
+        return;
+      }
       final outcome = await ref.read(gameProvider.notifier).applyResult(msg.payload);
       setState(() {
         _result = msg.payload;

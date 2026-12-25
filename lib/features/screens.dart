@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app_state.dart';
 import '../core/theme.dart';
 import '../domain/upgrade_math.dart';
+import 'lan_race/lan_screens.dart';
 import 'race_screen.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -127,6 +128,7 @@ class MainMenuScreen extends ConsumerWidget {
               trailing: const Icon(Icons.flag, color: RushTheme.amber),
             ),
           ),
+          _nav(context, 'Friends Race', const LanHubScreen()),
           _nav(context, 'Career Dashboard', const DashboardScreen()),
           _nav(context, 'World / Cities', const WorldScreen()),
           _nav(context, 'Races', const RaceSelectScreen()),
@@ -527,6 +529,18 @@ class SettingsScreen extends ConsumerWidget {
             decoration: const InputDecoration(labelText: 'Camera'),
             items: ['chase', 'hood', 'cockpit', 'cinematic'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
             onChanged: (v) => ref.read(gameProvider.notifier).updateSettings({'camera': v}),
+          ),
+          DropdownButtonFormField<String>(
+            initialValue: '${s['timeOfDay'] ?? 'day'}',
+            decoration: const InputDecoration(labelText: 'Time of day'),
+            items: ['day', 'noon', 'evening', 'night'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+            onChanged: (v) => ref.read(gameProvider.notifier).updateSettings({'timeOfDay': v}),
+          ),
+          DropdownButtonFormField<int>(
+            initialValue: ((s['maxLanPlayers'] as num?)?.toInt() ?? 6).clamp(6, 10),
+            decoration: const InputDecoration(labelText: 'Friends race max players'),
+            items: [6, 7, 8, 9, 10].map((e) => DropdownMenuItem(value: e, child: Text('$e'))).toList(),
+            onChanged: (v) => ref.read(gameProvider.notifier).updateSettings({'maxLanPlayers': v ?? 6}),
           ),
           DropdownButtonFormField<String>(
             initialValue: '${s['transmission']}',

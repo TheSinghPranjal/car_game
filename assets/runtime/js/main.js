@@ -22,16 +22,20 @@ import { RaceCamera } from "./camera.js";
 import { InputState } from "./input.js";
 import { GameAudio } from "./audio.js";
 import { ParticlePool } from "./particles.js";
+import { createPost, resizePost } from "./render/post.js";
+import { AtmosphereFx } from "./render/weather_fx.js";
+import { LanLink } from "./lan.js";
 
 const CONTRACT = 1;
 
 const canvas = document.getElementById("view");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.25;
+renderer.toneMappingExposure = 1.15;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 600);
@@ -54,6 +58,9 @@ let telemetryAt = 0;
 let pauseLatch = false;
 let rng = mulberry32(1);
 let launchPayload = null;
+let composer = null;
+let atmosphere = null;
+let lan = null;
 
 function emit(type, payload = {}) {
   const msg = { v: CONTRACT, type, id: `${Date.now()}-${Math.random()}`, payload };
@@ -120,13 +127,31 @@ async function launch(payload) {
   const track = byId(catalog.tracks.tracks, payload.trackId) || catalog.tracks.tracks.find((t) => t.cityId === city.id);
   const raceDef = payload.raceId ? byId(catalog.races.races, payload.raceId) : null;
 
-  world = new World(scene, city, track, payload.graphicsPreset || "high");
+  world = new World(scene, city, track, payload.graphicsPreset || "high", renderer, payload.timeOfDay || "day");
   particles = new ParticlePool(scene, world.preset.particles);
+  atmosphere = new AtmosphereFx(scene, Math.max(40, world.preset.particles), payload.timeOfDay || "day");
+  composer = createPost(renderer, scene, camera, payload.graphicsPreset || "high", world.lighting.time.lantern);
   world.updateStreaming(0, 0);
+  lan = payload.lan || null;
+  if (lan?.url) LanLink.connect(lan);
 
   const playerResolved = resolveCar(payload);
   const opponents = [];
-  if (mode === "race" && raceDef && raceDef.mode !== "time_trial" && raceDef.mode !== "drift" && raceDef.mode !== "checkpoint") {
+  if (mode === "lan") {
+    for (const peer of payload.lan?.peers || []) {
+      if (peer.id === payload.lan.playerId) continue;
+      const def = byId(catalog.cars.cars, peer.carId) || catalog.cars.cars[0];
+      opponents.push({
+        def,
+        stats: applyUpgrades(def.stats, {}, catalog.upgrades, { paint: def.paints[0] }, catalog.customization),
+        personality: "balanced",
+        difficulty: "pro",
+        name: peer.name || "Friend",
+        remote: true,
+        peerId: peer.id,
+      });
+    }
+  } else if (mode === "race" && raceDef && raceDef.mode !== "time_trial" && raceDef.mode !== "drift" && raceDef.mode !== "checkpoint") {
     const count = raceDef.opponents || 0;
     for (let i = 0; i < count; i++) {
       const rival = raceDef.rivalId ? byId(catalog.rivals.rivals, raceDef.rivalId) : null;
@@ -156,6 +181,8 @@ async function launch(payload) {
     const pose = gridPose(world.spline, i + 1, total);
     const car = createVehicle(op.stats, pose);
     car.name = op.name;
+    car.remote = !!op.remote;
+    car.peerId = op.peerId;
     cars.push(car);
     aiStates.push(createAiState({ difficulty: op.difficulty, personality: op.personality, seed: i + 2 }));
     const mesh = buildCarMesh(op.def, { paint: op.def.paints[i % op.def.paints.length] });
@@ -348,6 +375,10 @@ function stepSim(dt) {
 
   for (let i = 1; i < cars.length; i++) {
     const aiCar = cars[i];
+    if (aiCar.remote) {
+      LanLink.applyRemote(aiCar, dt);
+      continue;
+    }
     const ai = aiStates[i - 1];
     const cmd = driveAi(aiCar, ai, world.spline, cars, dt, rng);
     const c = world.spline.closest(aiCar.x, aiCar.z);
@@ -415,12 +446,12 @@ function updateHud() {
 }
 
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   acc += dt;
   const step = 1 / 60;
   let n = 0;
-  while (acc >= step && n < 3) {
+  while (acc >= step && n < 6) {
     if (mode === "showroom" && cars[0]) {
       showroomT += step;
     } else {
@@ -429,7 +460,12 @@ function frame(now) {
     acc -= step;
     n += 1;
   }
-  if (world && cars[0]) world.updateStreaming(cars[0].x, cars[0].z);
+  if (world && cars[0]) {
+    world.updateStreaming(cars[0].x, cars[0].z);
+    world.update(dt, cars[0].x, cars[0].z);
+    atmosphere?.update(dt, cars[0]);
+    LanLink.sendPose(cars[0]);
+  }
   syncMeshes();
   particles?.update(dt);
   if (mode === "showroom" && meshes[0]) {
@@ -450,7 +486,8 @@ function frame(now) {
       state: race.state,
     });
   }
-  renderer.render(scene, camera);
+  if (composer) composer.render();
+  else renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 
@@ -539,6 +576,7 @@ window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  resizePost(composer, window.innerWidth, window.innerHeight);
 });
 
 window.addEventListener("pointerdown", () => audio.unlock(), { once: true });
@@ -556,6 +594,7 @@ loadCatalog().then(() => {
       carId: params.get("car") || "city_hatch",
       graphicsPreset: "high",
       handlingPreset: "balanced",
+      timeOfDay: params.get("time") || "day",
     });
   }
 });

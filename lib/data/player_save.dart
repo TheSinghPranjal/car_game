@@ -69,6 +69,8 @@ class PlayerSave {
           'deadZone': 0.08,
           'camera': 'chase',
           'transmission': 'auto',
+          'timeOfDay': 'day',
+          'maxLanPlayers': 6,
         },
         collectibles: [],
         wins: 0,

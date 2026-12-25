@@ -46,6 +46,8 @@ class LaunchRequest {
     this.controls = const {'scheme': 'buttons', 'sensitivity': 1.0, 'deadZone': 0.08},
     this.masterVolume = 0.7,
     this.musicVolume = 0.35,
+    this.timeOfDay = 'day',
+    this.lan,
   });
 
   final String sessionId;
@@ -63,6 +65,8 @@ class LaunchRequest {
   final Map<String, dynamic> controls;
   final double masterVolume;
   final double musicVolume;
+  final String timeOfDay;
+  final Map<String, dynamic>? lan;
 
   Map<String, dynamic> toPayload() => {
         'sessionId': sessionId,
@@ -80,5 +84,7 @@ class LaunchRequest {
         'controls': controls,
         'masterVolume': masterVolume,
         'musicVolume': musicVolume,
+        'timeOfDay': timeOfDay,
+        'lan': lan,
       };
 }

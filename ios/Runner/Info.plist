@@ -49,6 +49,12 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Friends Race uses the local hotspot network so nearby phones can join.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_streetrush._tcp</string>
+	</array>
 	<key>NSMotionUsageDescription</key>
 	<string>Tilt controls use device orientation while racing.</string>
 	<key>UILaunchStoryboardName</key>

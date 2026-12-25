@@ -1,6 +1,10 @@
 import * as THREE from "three";
 import { heightAt, mulberry32, hashString, Spline } from "./math.js";
-import { buildBuilding, buildTree } from "./meshes.js";
+import { buildBuilding } from "./meshes.js";
+import { StreetLighting } from "./render/lighting.js";
+import { buildCactus, buildFractalTree, buildRock } from "./render/foliage.js";
+import { makeAsphaltMaps, makeGroundMaps } from "./render/textures.js";
+import { buildFlowWater, updateWater } from "./render/water.js";
 
 const PRESET = {
   low: { chunk: 2, segs: 10, shadows: false, traffic: 4, particles: 40 },
@@ -14,11 +18,13 @@ export function presetConfig(name) {
 }
 
 export class World {
-  constructor(scene, city, track, graphicsPreset) {
+  constructor(scene, city, track, graphicsPreset, renderer, timeOfDay = "day") {
     this.scene = scene;
     this.city = city;
     this.track = track;
     this.preset = presetConfig(graphicsPreset);
+    this.renderer = renderer;
+    this.timeOfDay = timeOfDay;
     this.spline = new Spline(track.spline.points, track.spline.closed);
     this.chunks = new Map();
     this.root = new THREE.Group();
@@ -26,6 +32,8 @@ export class World {
     this.roadWidth = city.roadWidth || 12;
     this.rand = mulberry32(hashString(city.id + track.id));
     this.gates = [];
+    this.asphalt = makeAsphaltMaps();
+    this.groundMaps = makeGroundMaps(city.ground);
     this._buildSky();
     this._buildRoad();
     this._buildGates();
@@ -71,16 +79,12 @@ export class World {
   }
 
   _buildSky() {
-    const hemi = new THREE.HemisphereLight(0xfff2d8, this.city.ground, 1.35);
-    this.scene.add(hemi);
-    const ambient = new THREE.AmbientLight(0x9bb4d0, 0.55);
-    this.scene.add(ambient);
-    const sun = new THREE.DirectionalLight(0xfff1d0, this.city.weather?.includes("night") ? 0.85 : 1.45);
-    sun.position.set(60, 90, 30);
-    sun.castShadow = this.preset.shadows;
-    this.scene.add(sun);
-    this.scene.fog = new THREE.Fog(this.city.fog.color, this.city.fog.near + 20, this.city.fog.far + 80);
-    this.scene.background = new THREE.Color(this.city.sky.bottom);
+    this.lighting = new StreetLighting(this.scene, this.renderer, this.preset, this.timeOfDay);
+  }
+
+  update(dt, x, z) {
+    this.lighting.follow(x, z);
+    updateWater(this.water, dt);
   }
 
   _buildRoad() {
@@ -109,10 +113,18 @@ export class World {
     geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
     geo.setIndex(indices);
     geo.computeVertexNormals();
-    const color = this.track.surface === "ice" ? 0xd5e7f4 : this.track.surface === "sand" ? 0xb08958 : 0x6d7684;
+    const color = this.track.surface === "ice" ? 0xd5e7f4 : this.track.surface === "sand" ? 0xb08958 : 0xffffff;
     const mesh = new THREE.Mesh(
       geo,
-      new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.04, side: THREE.DoubleSide }),
+      new THREE.MeshStandardMaterial({
+        color,
+        map: this.track.surface === "ice" || this.track.surface === "sand" ? null : this.asphalt.color,
+        displacementMap: this.asphalt.displacement,
+        displacementScale: 0.04,
+        roughness: 0.78,
+        metalness: 0.08,
+        side: THREE.DoubleSide,
+      }),
     );
     mesh.receiveShadow = true;
     mesh.renderOrder = 1;
@@ -138,6 +150,14 @@ export class World {
       dash.position.set(p.x, this.height(p.x, p.z) + 0.28, p.z);
       dash.rotation.y = p.heading;
       this.root.add(dash);
+    }
+
+    const lampEvery = 8;
+    for (let i = 0; i < pts.length; i += lampEvery) {
+      const p = pts[i];
+      const nx = -p.tz;
+      const nz = p.tx;
+      this.lighting.addLantern(p.x + nx * (half + 1.4), this.height(p.x, p.z), p.z + nz * (half + 1.4));
     }
   }
 
@@ -172,20 +192,8 @@ export class World {
   }
 
   _buildWater() {
-    const water = new THREE.Mesh(
-      new THREE.CircleGeometry(this.city.id === "frost_peak" ? 55 : 220, 32),
-      new THREE.MeshStandardMaterial({
-        color: this.city.id === "frost_peak" ? 0xb9d7ea : 0x1b4d6e,
-        metalness: 0.6,
-        roughness: 0.2,
-        transparent: true,
-        opacity: 0.85,
-      }),
-    );
-    water.rotation.x = -Math.PI / 2;
-    water.position.y = this.city.id === "neon_bay" ? -0.8 : 0.05;
-    if (this.city.id === "neon_bay") water.position.set(0, -0.8, -220);
-    this.root.add(water);
+    const sun = this.lighting.sun.position.clone();
+    this.water = buildFlowWater(this.scene, this.city, sun);
   }
 
   _buildChunk(ix, iz, size) {
@@ -202,7 +210,10 @@ export class World {
       pos.setY(i, this.height(x, z));
     }
     geo.computeVertexNormals();
-    const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: this.city.ground, roughness: 1 }));
+    const ground = new THREE.Mesh(
+      geo,
+      new THREE.MeshStandardMaterial({ color: 0xffffff, map: this.groundMaps.color, roughness: 1 }),
+    );
     ground.position.set(ox, 0, oz);
     ground.receiveShadow = true;
     group.add(ground);
@@ -224,9 +235,14 @@ export class World {
         group.add(b);
       } else {
         const kind = theme === "desert" ? "cactus" : theme === "alpine" || theme === "countryside" ? "pine" : "oak";
-        const tree = buildTree(kind);
+        const tree = kind === "cactus" ? buildCactus() : buildFractalTree(kind, rng);
         tree.position.set(x, this.height(x, z), z);
         group.add(tree);
+        if (rng() > 0.55) {
+          const rock = buildRock(0.6 + rng() * 0.8);
+          rock.position.set(x + 2.5, this.height(x + 2.5, z + 1.5), z + 1.5);
+          group.add(rock);
+        }
       }
     }
     this.root.add(group);
