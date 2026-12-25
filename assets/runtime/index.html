@@ -12,6 +12,7 @@
   </head>
   <body>
     <canvas id="view"></canvas>
+    <div id="rotateHint">Rotate your phone to landscape</div>
     <div id="hud">
       <div class="top">
         <div class="pill"><div id="speed">0</div><div>KM/H · <span id="gear">1</span></div>
@@ -23,13 +24,19 @@
       <div id="countdown"></div>
       <div id="msg"></div>
       <button id="pauseBtn" class="pill">PAUSE</button>
-      <div id="controls">
+      <div id="controls" data-layout="standard" data-size="normal" data-height="normal">
+        <div id="steerPad">
+          <div id="steerThumb"></div>
+          <span>STEER</span>
+        </div>
         <button class="btn" id="btnL">◀</button>
         <button class="btn" id="btnR">▶</button>
-        <button class="btn" id="btnGas">GAS</button>
-        <button class="btn" id="btnBrake">BRK</button>
-        <button class="btn" id="btnNitro">NOS</button>
-        <button class="btn" id="btnHb">HB</button>
+        <div id="pedals">
+          <button class="btn" id="btnGas">GAS</button>
+          <button class="btn" id="btnBrake">BRK</button>
+          <button class="btn" id="btnNitro">NOS</button>
+          <button class="btn" id="btnHb">HB</button>
+        </div>
         <div id="wheel"></div>
       </div>
     </div>

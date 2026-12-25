@@ -497,7 +497,10 @@ class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final save = ref.watch(gameProvider).save!;
+    final save = ref.watch(gameProvider).save;
+    if (save == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     final s = save.settings;
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -523,6 +526,31 @@ class SettingsScreen extends ConsumerWidget {
             decoration: const InputDecoration(labelText: 'Controls'),
             items: ['buttons', 'wheel', 'tilt'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
             onChanged: (v) => ref.read(gameProvider.notifier).updateSettings({'controlScheme': v}),
+          ),
+          DropdownButtonFormField<String>(
+            initialValue: '${s['controlLayout'] ?? 'standard'}',
+            decoration: const InputDecoration(labelText: 'Control placement'),
+            items: const [
+              DropdownMenuItem(value: 'standard', child: Text('Steer left, pedals right')),
+              DropdownMenuItem(value: 'mirrored', child: Text('Steer right, pedals left')),
+            ],
+            onChanged: (v) => ref.read(gameProvider.notifier).updateSettings({'controlLayout': v}),
+          ),
+          DropdownButtonFormField<String>(
+            initialValue: '${s['controlSize'] ?? 'normal'}',
+            decoration: const InputDecoration(labelText: 'Control size'),
+            items: ['compact', 'normal', 'large'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+            onChanged: (v) => ref.read(gameProvider.notifier).updateSettings({'controlSize': v}),
+          ),
+          DropdownButtonFormField<String>(
+            initialValue: '${s['controlHeight'] ?? 'normal'}',
+            decoration: const InputDecoration(labelText: 'Control height'),
+            items: const [
+              DropdownMenuItem(value: 'low', child: Text('Low')),
+              DropdownMenuItem(value: 'normal', child: Text('Normal')),
+              DropdownMenuItem(value: 'high', child: Text('High')),
+            ],
+            onChanged: (v) => ref.read(gameProvider.notifier).updateSettings({'controlHeight': v}),
           ),
           DropdownButtonFormField<String>(
             initialValue: '${s['camera']}',

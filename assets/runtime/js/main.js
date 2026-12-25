@@ -120,8 +120,9 @@ async function launch(payload) {
   input.scheme = payload.controls?.scheme || "buttons";
   input.sensitivity = payload.controls?.sensitivity ?? 1;
   input.deadZone = payload.controls?.deadZone ?? 0.08;
+  applyControlLayout(payload.controls || {});
   raceCam.setMode(payload.camera || "chase");
-  document.getElementById("wheel").style.display = input.scheme === "wheel" ? "block" : "none";
+  applyControlLayout(payload.controls || { scheme: input.scheme });
 
   const city = byId(catalog.cities.cities, payload.cityId) || catalog.cities.cities[0];
   const track = byId(catalog.tracks.tracks, payload.trackId) || catalog.tracks.tracks.find((t) => t.cityId === city.id);
@@ -542,20 +543,60 @@ function handleMessage(data) {
 window.streetRushReceive = handleMessage;
 window.addEventListener("message", (e) => handleMessage(e.data));
 
+function applyControlLayout(controls) {
+  const root = document.getElementById("controls");
+  root.dataset.layout = controls.layout || "standard";
+  root.dataset.size = controls.size || "normal";
+  root.dataset.height = controls.height || "normal";
+  const buttons = (controls.scheme || "buttons") === "buttons";
+  document.getElementById("steerPad").style.display = buttons ? "block" : "none";
+  document.getElementById("wheel").style.display = controls.scheme === "wheel" ? "block" : "none";
+}
+
 function bindHold(id, key, value) {
   const el = document.getElementById(id);
-  const on = () => input.setTouch({ [key]: value });
-  const off = () => input.setTouch({ [key]: 0 });
-  el.addEventListener("pointerdown", on);
-  el.addEventListener("pointerup", off);
-  el.addEventListener("pointerleave", off);
+  const held = new Set();
+  const sync = () => input.setTouch({ [key]: held.size ? value : 0 });
+  el.addEventListener("pointerdown", (e) => {
+    el.setPointerCapture(e.pointerId);
+    held.add(e.pointerId);
+    sync();
+  });
+  const release = (e) => {
+    held.delete(e.pointerId);
+    sync();
+  };
+  el.addEventListener("pointerup", release);
+  el.addEventListener("pointercancel", release);
 }
 bindHold("btnGas", "throttle", 1);
 bindHold("btnBrake", "brake", 1);
-bindHold("btnL", "steer", -1);
-bindHold("btnR", "steer", 1);
 bindHold("btnNitro", "nitro", 1);
 bindHold("btnHb", "handbrake", 1);
+
+const steerPad = document.getElementById("steerPad");
+const steerThumb = document.getElementById("steerThumb");
+function setSteerFromEvent(e) {
+  const r = steerPad.getBoundingClientRect();
+  const x = ((e.clientX - r.left) / r.width) * 2 - 1;
+  const steer = Math.max(-1, Math.min(1, x));
+  input.setTouch({ steer });
+  const travel = Math.max(8, r.width / 2 - steerThumb.offsetWidth / 2 - 8);
+  steerThumb.style.left = `${r.width / 2 - steerThumb.offsetWidth / 2 + steer * travel}px`;
+}
+steerPad.addEventListener("pointerdown", (e) => {
+  steerPad.setPointerCapture(e.pointerId);
+  setSteerFromEvent(e);
+});
+steerPad.addEventListener("pointermove", (e) => {
+  if (steerPad.hasPointerCapture(e.pointerId)) setSteerFromEvent(e);
+});
+function resetSteer() {
+  input.setTouch({ steer: 0 });
+  steerThumb.style.left = "";
+}
+steerPad.addEventListener("pointerup", resetSteer);
+steerPad.addEventListener("pointercancel", resetSteer);
 document.getElementById("pauseBtn").addEventListener("click", () => {
   if (!race) return;
   if (race.state === "Paused") resumeRace(race);

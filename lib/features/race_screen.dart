@@ -60,6 +60,9 @@ class _RaceScreenState extends ConsumerState<RaceScreen> {
       camera: '${settings['camera'] ?? 'chase'}',
       controls: {
         'scheme': settings['controlScheme'] ?? 'buttons',
+        'layout': settings['controlLayout'] ?? 'standard',
+        'size': settings['controlSize'] ?? 'normal',
+        'height': settings['controlHeight'] ?? 'normal',
         'sensitivity': settings['sensitivity'] ?? 1.0,
         'deadZone': settings['deadZone'] ?? 0.08,
       },
@@ -118,7 +121,7 @@ class _RaceScreenState extends ConsumerState<RaceScreen> {
           ),
           Positioned(
             left: 12,
-            top: 12,
+            top: 8,
             child: SafeArea(
               child: FilledButton.tonal(
                 onPressed: () => Navigator.of(context).maybePop(),

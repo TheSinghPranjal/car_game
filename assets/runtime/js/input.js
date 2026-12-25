@@ -17,8 +17,9 @@ export class InputState {
     window.addEventListener("keyup", (e) => this.keys.delete(e.code));
     window.addEventListener("deviceorientation", (e) => {
       if (this.scheme !== "tilt") return;
-      const g = e.gamma || 0;
-      this.tilt = Math.abs(g) < this.deadZone * 40 ? 0 : Math.max(-1, Math.min(1, (g / 35) * this.sensitivity));
+      const landscape = window.innerWidth >= window.innerHeight;
+      const raw = landscape ? e.beta || 0 : e.gamma || 0;
+      this.tilt = Math.abs(raw) < this.deadZone * 40 ? 0 : Math.max(-1, Math.min(1, (raw / 28) * this.sensitivity));
     });
   }
 
