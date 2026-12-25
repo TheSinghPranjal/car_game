@@ -37,6 +37,10 @@ If off-track or heading error is large: slow down, steer back to the nearest spl
 
 When closing on a slower car and a passing lane is free, shift lookahead laterally, commit, then return to the line.
 
+## Nitro
+
+AI cars carry the same rechargeable nitro tank as the player. They spend it on straights to overtake, catch the player, or defend a pass. They hold nitro through tight corners. Personality changes timing: aggressive cars burn earlier, technical cars wait for long straights, defensive cars answer a pass.
+
 ## Difficulty
 
 | Tier | Skill | Mistake rate | Lookahead |

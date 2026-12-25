@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { applyUpgrades, createVehicle, stepVehicle, timeToSpeed, collideBarrier, SURFACES } from "../assets/runtime/js/physics.js";
 import { Spline } from "../assets/runtime/js/math.js";
-import { createAiState, driveAi } from "../assets/runtime/js/ai.js";
+import { createAiState, driveAi, shouldUseNitro } from "../assets/runtime/js/ai.js";
 import {
   createRace,
   startLoading,
@@ -98,6 +98,44 @@ test("nitro increases speed versus no nitro", () => {
   }
   assert.ok(a.speed > b.speed);
   assert.equal(a.usedNitro, true);
+});
+
+test("nitro drains 20 percent per second while boosting", () => {
+  const car = createVehicle({ ...hatch.stats });
+  assert.equal(car.nitroLeft, 100);
+  for (let i = 0; i < 60; i++) {
+    stepVehicle(car, { throttle: 1, nitro: true }, 1 / 60, { surface: "asphalt", preset: "sport" });
+  }
+  assert.ok(Math.abs(car.nitroLeft - 80) < 0.6, `drain after 1s was ${car.nitroLeft}`);
+});
+
+test("nitro refills 10 percent per second when not boosting", () => {
+  const car = createVehicle({ ...hatch.stats });
+  car.nitroLeft = 40;
+  for (let i = 0; i < 60; i++) {
+    stepVehicle(car, { throttle: 1, nitro: false }, 1 / 60, { surface: "asphalt", preset: "sport" });
+  }
+  assert.ok(Math.abs(car.nitroLeft - 50) < 0.6, `refill after 1s was ${car.nitroLeft}`);
+});
+
+test("AI uses nitro on a straight when chasing", () => {
+  const car = createVehicle(hatch.stats, { x: 0, z: 0, yaw: 0 });
+  car.speed = 28;
+  car.nitroLeft = 80;
+  const player = createVehicle(hatch.stats, { x: 0, z: 18, yaw: 0 });
+  player.speed = 26;
+  const ai = createAiState({ difficulty: "pro", personality: "aggressive" });
+  const use = shouldUseNitro(car, ai, [player, car], 0.004, 24, 1, 0);
+  assert.equal(use, true);
+});
+
+test("AI holds nitro in a tight corner", () => {
+  const car = createVehicle(hatch.stats);
+  car.speed = 28;
+  car.nitroLeft = 90;
+  const ai = createAiState({ difficulty: "pro", personality: "aggressive" });
+  const use = shouldUseNitro(car, ai, [car], 0.05, 18, 1, 0);
+  assert.equal(use, false);
 });
 
 test("race state machine rejects illegal jumps and emits once", () => {

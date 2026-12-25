@@ -39,7 +39,7 @@ export function applyUpgrades(baseStats, upgrades, upgradeTable, customization, 
     if (fx.shiftTime) stats.shiftTime = Math.max(0.08, 0.28 + fx.shiftTime * lv);
   }
   stats.shiftTime ??= 0.28;
-  stats.nitroPower = 1.35 + ((upgrades?.nitro || 0) * 0.04);
+  stats.nitroPower = 1.62 + ((upgrades?.nitro || 0) * 0.05);
   if (customization && customTable) {
     const spoiler = (customTable.spoilers || []).find((s) => s.id === customization.spoiler);
     const kit = (customTable.kits || []).find((s) => s.id === customization.kit);
@@ -75,7 +75,8 @@ export function createVehicle(stats, pose = {}) {
     slip: 0,
     drifting: false,
     surface: "asphalt",
-    nitroLeft: stats.nitroCapacity,
+    nitroLeft: 100,
+    nitroMax: 100,
     damage: 0,
     shiftTimer: 0,
     distance: 0,
@@ -102,18 +103,19 @@ export function stepVehicle(car, input, dt, env) {
   const brakeIn = locked ? 1 : clamp(input.brake ?? 0, 0, 1);
   const steerIn = locked ? 0 : clamp(input.steer ?? 0, -1, 1);
   const handbrake = locked ? 0 : clamp(input.handbrake ?? 0, 0, 1);
-  const wantNitro = !locked && !!input.nitro && car.nitroLeft > 0 && throttle > 0.2;
+  const wantNitro = !locked && !!input.nitro && car.nitroLeft > 0.5 && throttle > 0.2;
 
   car.throttle = damp(car.throttle, throttle, 10, dt);
   car.brake = damp(car.brake, brakeIn, 14, dt);
   car.steer = damp(car.steer, steerIn, 12, dt);
   car.handbrake = handbrake;
   car.nitro = wantNitro ? 1 : 0;
+  // NFS-style tank: hold to boost. Drain 20%/s while active, refill 10%/s otherwise.
   if (wantNitro) {
-    car.nitroLeft = Math.max(0, car.nitroLeft - dt * 18);
+    car.nitroLeft = Math.max(0, car.nitroLeft - 20 * dt);
     car.usedNitro = true;
-  } else {
-    car.nitroLeft = Math.min(stats.nitroCapacity, car.nitroLeft + dt * 3);
+  } else if (!locked) {
+    car.nitroLeft = Math.min(100, car.nitroLeft + 10 * dt);
   }
 
   const surf = surfaceInfo(env.surface || car.surface, stats);
@@ -152,7 +154,7 @@ export function stepVehicle(car, input, dt, env) {
   } else if (car.throttle > 0 && car.speed >= -0.4) {
     const rpmFactor = clamp(0.55 + car.rpm / 9000, 0.62, 1.08);
     engineForce = Math.min(gearForce, powerForce * 1.15) * car.throttle * rpmFactor * drive;
-    engineForce *= 1 + (car.nitro ? (stats.nitroPower ?? 1.35) - 1 : 0);
+    engineForce *= car.nitro ? (stats.nitroPower ?? 1.62) : 1;
     engineForce *= 1 - car.damage * 0.35;
     const tcs = preset.tcs;
     if (tcs > 0 && car.slip > 0.35) engineForce *= 1 - tcs * 0.45;
@@ -180,7 +182,7 @@ export function stepVehicle(car, input, dt, env) {
 
   car.speed += accel * dt;
   if (Math.abs(car.speed) < 0.12 && car.throttle < 0.05 && car.brake > 0.1 && car.brake < 0.55) car.speed = 0;
-  const top = 38 + stats.powerHp * 0.12;
+  const top = (38 + stats.powerHp * 0.12) * (car.nitro ? 1.18 : 1);
   car.speed = clamp(car.speed, -16, top);
 
   const speedAbs = Math.abs(car.speed);

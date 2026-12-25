@@ -10,7 +10,7 @@ Arcade-simulation hybrid designed for 60 Hz mobile:
 - Automatic or manual gears with ratio and shift time.
 - Aero drag quadratic in speed; downforce raises available grip at speed.
 - Weight, wheelbase, and center-of-mass bias affect turn-in and traction.
-- Nitro adds a temporary power multiplier and drains a tank.
+- Nitro is an NFS-style boost tank. Races start full. Holding boost drains 20% per second; the tank refills 10% per second when not boosting. Boost only applies with throttle.
 - Collision impulse reduces speed and adds a short damage penalty.
 - Drift: rear grip drops under handbrake or opposite-lock + throttle; yaw inertia carries the slide.
 

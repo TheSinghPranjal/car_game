@@ -78,7 +78,17 @@ export function buildCarMesh(carDef, customization = {}) {
     group.add(neon);
   }
 
+  const flame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.34, 1.7, 8),
+    new THREE.MeshBasicMaterial({ color: 0x1aa7ff, transparent: true, opacity: 0.95 }),
+  );
+  flame.rotation.x = -Math.PI / 2;
+  flame.position.set(0, cat.ride + 0.32, -cat.l * 0.62);
+  flame.visible = false;
+  group.add(flame);
+
   group.userData.wheels = wheels;
+  group.userData.flame = flame;
   group.userData.dims = cat;
   return group;
 }

@@ -375,7 +375,9 @@ function stepSim(dt) {
     }
 
   if (player.drifting) particles.burst(player.x, player.y, player.z, 2, "#cccccc");
-  if (player.nitro) particles.burst(player.x - Math.sin(player.yaw), player.y, player.z - Math.cos(player.yaw), 2, "#3da9fc");
+  for (const car of cars) {
+    if (car.nitro) particles.burst(car.x - Math.sin(car.yaw), car.y, car.z - Math.cos(car.yaw), car.isPlayer ? 3 : 2, "#3da9fc");
+  }
   if (pSurface === "sand" || pSurface === "snow") particles.burst(player.x, player.y, player.z, 1, pSurface === "snow" ? "#eef6ff" : "#c2a36b");
 
   updateRaceLogic(dt);
@@ -388,6 +390,7 @@ function syncMeshes() {
     mesh.position.set(car.x, car.y, car.z);
     mesh.rotation.y = car.yaw;
     mesh.rotation.z = -car.steer * 0.04;
+    if (mesh.userData.flame) mesh.userData.flame.visible = !!car.nitro;
     for (const w of mesh.userData.wheels || []) w.rotation.x += car.speed * 0.08;
   }
 }
@@ -403,6 +406,12 @@ function updateHud() {
   const m = Math.floor(t / 60);
   const s = (t % 60).toFixed(3).padStart(6, "0");
   document.getElementById("timer").textContent = `${m}:${s}`;
+  const nitroPct = Math.max(0, Math.min(100, p.nitroLeft ?? 0));
+  document.getElementById("nitroFill").style.width = `${nitroPct}%`;
+  document.getElementById("nitroLabel").textContent = `NOS ${nitroPct < 1 ? 0 : Math.round(nitroPct)}%`;
+  const nosBtn = document.getElementById("btnNitro");
+  nosBtn.classList.toggle("empty", nitroPct < 1);
+  nosBtn.classList.toggle("active", !!p.nitro);
 }
 
 function frame(now) {

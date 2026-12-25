@@ -95,8 +95,50 @@ export function driveAi(car, ai, spline, others, dt, rng) {
     if (gap > 40) throttle = Math.min(1, throttle + diff.catchup);
   }
 
-  const nitro = car.speed > cornerSpeed * 0.9 && curve < 0.01 && car.nitroLeft > 8;
+  const nitro = shouldUseNitro(car, ai, others, curve, cornerSpeed, throttle, brake);
   return { throttle, brake, steer, handbrake: 0, nitro };
+}
+
+export function shouldUseNitro(car, ai, others, curve, cornerSpeed, throttle, brake) {
+  if ((car.nitroLeft ?? 0) < 12) return false;
+  if (brake > 0.2 || throttle < 0.55) return false;
+  if (car.speed < 12) return false;
+  const straight = curve < 0.014 && car.speed >= cornerSpeed * 0.82;
+  if (!straight) return false;
+
+  const pers = ai.personality || "balanced";
+  const diff = ai.difficulty || "amateur";
+  let nearestAhead = null;
+  let nearestD = 999;
+  let player = others[0];
+  for (const o of others) {
+    if (o === car) continue;
+    const ahead = (o.x - car.x) * Math.sin(car.yaw) + (o.z - car.z) * Math.cos(car.yaw);
+    const d = Math.hypot(o.x - car.x, o.z - car.z);
+    if (ahead > 0 && d < nearestD) {
+      nearestD = d;
+      nearestAhead = o;
+    }
+  }
+
+  const chasingPack = nearestAhead && nearestD < 28;
+  const playerAhead = player && player !== car
+    ? (player.x - car.x) * Math.sin(car.yaw) + (player.z - car.z) * Math.cos(car.yaw) > 4
+    : false;
+  const playerGap = player && player !== car ? Math.hypot(player.x - car.x, player.z - car.z) : 0;
+  const catchingPlayer = playerAhead && playerGap < 46;
+  const beingPassed = player && player !== car
+    ? (car.x - player.x) * Math.sin(player.yaw) + (car.z - player.z) * Math.cos(player.yaw) > 0
+      && Math.hypot(player.x - car.x, player.z - car.z) < 16
+      && player.speed > car.speed - 1
+    : false;
+
+  if (pers === "beginner") return car.nitroLeft > 40 && straight && car.speed > 16;
+  if (pers === "defensive") return (beingPassed || catchingPlayer) && car.nitroLeft > 20;
+  if (pers === "technical") return straight && curve < 0.008 && (chasingPack || catchingPlayer || car.nitroLeft > 70);
+  if (pers === "aggressive") return chasingPack || catchingPlayer || beingPassed || car.nitroLeft > 55;
+  if (diff === "expert" || diff === "elite") return chasingPack || catchingPlayer || beingPassed || car.nitroLeft > 78;
+  return chasingPack || catchingPlayer || car.nitroLeft > 62;
 }
 
 function dampTo(c, t, lambda, dt) {

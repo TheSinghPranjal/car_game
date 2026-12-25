@@ -62,7 +62,7 @@ Races define `opponentCount`, difficulty, personalities, and optional `rivalId`.
 
 ## HUD
 
-Speed, gear, RPM, position, lap, timer, minimap, nitro, damage flash, wrong-way, countdown, drift score when relevant.
+Speed, gear, RPM, position, lap, timer, minimap, nitro percentage bar, damage flash, wrong-way, countdown, drift score when relevant. Hold NOS / Shift / N to boost.
 
 ## Pause / restart / exit
 

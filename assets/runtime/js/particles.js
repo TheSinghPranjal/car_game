@@ -10,7 +10,7 @@ export class ParticlePool {
     geo.setAttribute("position", new THREE.BufferAttribute(this.positions, 3));
     this.points = new THREE.Points(
       geo,
-      new THREE.PointsMaterial({ color: 0xdddddd, size: 0.35, transparent: true, opacity: 0.55, depthWrite: false }),
+      new THREE.PointsMaterial({ color: 0xdddddd, size: 0.7, transparent: true, opacity: 0.7, depthWrite: false }),
     );
     scene.add(this.points);
     this.vel = Array.from({ length: count }, () => new THREE.Vector3());

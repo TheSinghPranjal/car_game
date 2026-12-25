@@ -64,6 +64,9 @@ class _RaceScreenState extends ConsumerState<RaceScreen> {
     if (msg.type == 'session.ready' || msg.type == 'session.loaded') {
       setState(() => _status = msg.type == 'session.loaded' ? 'Grid ready' : 'Runtime ready');
     }
+    if (msg.type == 'session.started') {
+      setState(() => _status = '');
+    }
     if (msg.type == 'session.raceCompleted' || msg.type == 'session.raceFailed') {
       if (widget.mode == 'freedrive' || widget.mode == 'showroom') return;
       final outcome = await ref.read(gameProvider.notifier).applyResult(msg.payload);

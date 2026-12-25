@@ -4,6 +4,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #070b10; fon
 #hud .top { position: absolute; top: 68px; left: 12px; right: 12px; display: flex; justify-content: space-between; }
 .pill { background: rgba(8,12,18,.72); border: 1px solid rgba(61,169,252,.35); padding: 8px 12px; border-radius: 10px; }
 #speed { font-size: 42px; font-weight: 800; letter-spacing: 1px; }
+#nitroWrap { margin-top: 6px; width: 118px; height: 10px; border-radius: 99px; background: rgba(255,255,255,.12); overflow: hidden; }
+#nitroFill { height: 100%; width: 100%; background: linear-gradient(90deg, #1d8fff, #6ee7ff); }
+#nitroLabel { margin-top: 4px; font-size: 13px; font-weight: 700; letter-spacing: .08em; color: #9ad8ff; }
+#btnNitro.empty { opacity: .45; }
+#btnNitro.active { box-shadow: 0 0 16px #6ee7ff; }
 #countdown { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 96px; font-weight: 900; color: #ffb020; text-shadow: 0 0 24px #ff3b4a; }
 #controls { position: absolute; left: 0; right: 0; bottom: 0; height: 160px; pointer-events: none; }
 .btn { pointer-events: auto; position: absolute; width: 74px; height: 74px; border-radius: 50%; border: 0; background: rgba(16,24,38,.8); color: white; font-weight: 700; }
