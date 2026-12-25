@@ -1613,8 +1613,8 @@ export function buildCarMesh(carDef, customization = {}) {
 
   const paint = new THREE.Color(options.paint || carDef?.paints?.[0] || "#d9dee7");
   const paintMat = new THREE.MeshPhysicalMaterial({
-    color: paint, vertexColors: true, metalness: 0.58, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.09,
-    envMap: mats.envMap, emissive: paint, emissiveIntensity: 0.045,
+    color: paint, vertexColors: true, metalness: 0.62, roughness: 0.26, clearcoat: 1, clearcoatRoughness: 0.06,
+    envMap: mats.envMap, emissive: paint, emissiveIntensity: 0.03,
   });
   paintMat.userData.env = 1;
 

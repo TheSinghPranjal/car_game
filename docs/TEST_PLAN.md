@@ -2,7 +2,7 @@
 
 ## Automated — Dart (`flutter test`)
 
-- Catalog loads every JSON file and 24 cars / 8 cities.
+- Catalog loads every JSON file and 24 cars / 10 cities.
 - Upgrade math changes power, mass, grip, brakes, nitro.
 - Customization aero/mass deltas apply.
 - Economy: purchase succeeds, insufficient funds fail, double purchase is safe.

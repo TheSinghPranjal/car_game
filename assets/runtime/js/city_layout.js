@@ -7,6 +7,8 @@ const LAYOUTS = {
   green_hills: { kind: "village", spacing: 34, extent: 78, street: 9, sidewalk: 1.6, downtown: 28 },
   frost_peak: { kind: "village", spacing: 32, extent: 74, street: 9, sidewalk: 1.5, downtown: 26 },
   redstone_canyon: { kind: "canyon", spacing: 50, extent: 60, street: 10, sidewalk: 1.2, downtown: 20 },
+  crown_heights: { kind: "metro", spacing: 44, extent: 190, street: 12, sidewalk: 2.2, downtown: 60 },
+  palm_coast: { kind: "metro", spacing: 46, extent: 200, street: 12, sidewalk: 2.3, downtown: 64 },
 };
 
 export function layoutFor(city) {
@@ -76,8 +78,9 @@ export function lotsInChunk(city, ox, oz, size, rng) {
       const cz = bz + layout.spacing * 0.5;
       if (cx < minX || cx >= maxX || cz < minZ || cz >= maxZ) continue;
       if (Math.abs(cx) > layout.extent - 8 || Math.abs(cz) > layout.extent - 8) continue;
-      if (city.id === "neon_bay" && cz < -150) continue;
-      if (city.id === "midnight_port" && cz < -150) continue;
+  if (city.id === "neon_bay" && cz < -150) continue;
+  if (city.id === "midnight_port" && cz < -150) continue;
+  if (city.id === "palm_coast" && cz < -145) continue;
       if (city.id === "frost_peak" && Math.hypot(cx, cz) < 62) continue;
       if (city.id === "green_hills" && Math.hypot(cx + 20, cz - 10) < 48) continue;
 
@@ -112,7 +115,7 @@ export function lotsInChunk(city, ox, oz, size, rng) {
 }
 
 export function districtColor(city, lot) {
-  if (city.theme === "coastal_metro") return lot.h > 24 ? 0x2b3b55 : 0x3a4a63;
+  if (city.theme === "coastal_metro" || city.theme === "palm" || city.theme === "crown") return lot.h > 24 ? 0x2b3b55 : 0x3a4a63;
   if (city.theme === "old_quarter") return 0x6b5344;
   if (city.theme === "industrial" || city.theme === "port") return 0x4a433c;
   if (city.theme === "desert" || city.theme === "canyon") return 0x8a6238;

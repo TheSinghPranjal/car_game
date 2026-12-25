@@ -776,6 +776,153 @@
         "silver": 2,
         "bronze": 3
       }
+    },
+    {
+      "id": "oq_lantern_race",
+      "name": "Lantern Circuit",
+      "cityId": "old_quarter",
+      "trackId": "oq_lantern",
+      "mode": "circuit",
+      "requiredRank": "amateur_racer",
+      "laps": 2,
+      "opponents": 5,
+      "difficulty": "pro",
+      "timeLimitSec": 0,
+      "purse": 1800,
+      "reputation": 82,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "mp_warehouse_race",
+      "name": "Warehouse Cut",
+      "cityId": "midnight_port",
+      "trackId": "mp_warehouse",
+      "mode": "circuit",
+      "requiredRank": "professional_racer",
+      "laps": 2,
+      "opponents": 5,
+      "difficulty": "elite",
+      "timeLimitSec": 0,
+      "purse": 2650,
+      "reputation": 120,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "rc_cut_race",
+      "name": "Rim Cut",
+      "cityId": "redstone_canyon",
+      "trackId": "rc_cut",
+      "mode": "sprint",
+      "requiredRank": "skilled_racer",
+      "laps": 1,
+      "opponents": 4,
+      "difficulty": "elite",
+      "timeLimitSec": 0,
+      "purse": 2250,
+      "reputation": 102,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "ch_ridge_race",
+      "name": "Crown Circuit",
+      "cityId": "crown_heights",
+      "trackId": "ch_ridge",
+      "mode": "circuit",
+      "requiredRank": "skilled_racer",
+      "laps": 2,
+      "opponents": 5,
+      "difficulty": "elite",
+      "timeLimitSec": 0,
+      "purse": 2350,
+      "reputation": 108,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "ch_drop_race",
+      "name": "Terrace Drop",
+      "cityId": "crown_heights",
+      "trackId": "ch_drop",
+      "mode": "sprint",
+      "requiredRank": "skilled_racer",
+      "laps": 1,
+      "opponents": 4,
+      "difficulty": "elite",
+      "timeLimitSec": 0,
+      "purse": 2200,
+      "reputation": 100,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "pc_boulevard_race",
+      "name": "Palm Boulevard",
+      "cityId": "palm_coast",
+      "trackId": "pc_boulevard",
+      "mode": "circuit",
+      "requiredRank": "amateur_racer",
+      "laps": 2,
+      "opponents": 5,
+      "difficulty": "pro",
+      "timeLimitSec": 0,
+      "purse": 1900,
+      "reputation": 86,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "pc_pier_race",
+      "name": "Pier Dash",
+      "cityId": "palm_coast",
+      "trackId": "pc_pier",
+      "mode": "sprint",
+      "requiredRank": "amateur_racer",
+      "laps": 1,
+      "opponents": 4,
+      "difficulty": "pro",
+      "timeLimitSec": 0,
+      "purse": 1750,
+      "reputation": 80,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
     }
   ]
 }

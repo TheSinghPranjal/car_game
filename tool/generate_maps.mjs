@@ -83,10 +83,10 @@ function densify(points, closed, spacing = 7) {
 function track(id, cityId, name, kind, surface, closed, radius, waypoints) {
   const raw = waypoints.map(([x, y, z]) => ({ x, y, z }));
   const rounded = roundCorners(raw, radius, closed);
-  const points = densify(rounded, closed, 9).map((p) => [
-    Number(p.x.toFixed(2)),
-    Number(p.y.toFixed(2)),
-    Number(p.z.toFixed(2)),
+  const points = densify(rounded, closed, 12).map((p) => [
+    Number(p.x.toFixed(1)),
+    Number(p.y.toFixed(1)),
+    Number(p.z.toFixed(1)),
   ]);
   return { id, cityId, name, kind, surface, spline: { closed, points } };
 }
@@ -286,6 +286,64 @@ const tracks = [
     [40, 0.4, 50],
     [40, 0.4, -30],
     [220, 0.4, -30],
+  ]),
+  track("oq_lantern", "old_quarter", "Lantern Circuit", "circuit", null, true, 16, [
+    [-120, 0.55, -90],
+    [40, 0.55, -90],
+    [40, 0.55, -20],
+    [120, 0.55, -20],
+    [120, 0.55, 90],
+    [-40, 0.55, 90],
+    [-40, 0.55, 20],
+    [-120, 0.55, 20],
+  ]),
+  track("mp_warehouse", "midnight_port", "Warehouse Cut", "circuit", null, true, 16, [
+    [-140, 0.35, -80],
+    [60, 0.35, -80],
+    [60, 0.35, 0],
+    [140, 0.35, 0],
+    [140, 0.35, 90],
+    [-140, 0.35, 90],
+  ]),
+  track("rc_cut", "redstone_canyon", "Rim Cut", "sprint", null, false, 20, [
+    [-200, 5.0, 40],
+    [-90, 9.0, -10],
+    [10, 13.0, 30],
+    [90, 10.0, -20],
+    [200, 6.0, 20],
+  ]),
+  track("ch_ridge", "crown_heights", "Crown Circuit", "circuit", null, true, 24, [
+    [150, 6.0, -40],
+    [150, 8.0, 70],
+    [40, 10.0, 130],
+    [-110, 8.0, 90],
+    [-160, 6.0, -10],
+    [-70, 9.0, -110],
+    [70, 7.0, -130],
+  ]),
+  track("ch_drop", "crown_heights", "Terrace Drop", "sprint", null, false, 22, [
+    [-210, 14.0, 50],
+    [-90, 11.0, -10],
+    [20, 7.0, 30],
+    [120, 4.0, -20],
+    [220, 2.0, 20],
+  ]),
+  track("pc_boulevard", "palm_coast", "Palm Boulevard", "circuit", null, true, 26, [
+    [-170, 0.45, -130],
+    [170, 0.45, -130],
+    [170, 0.45, 20],
+    [60, 0.45, 20],
+    [60, 0.45, 120],
+    [-90, 0.45, 120],
+    [-90, 0.45, 10],
+    [-170, 0.45, 10],
+  ]),
+  track("pc_pier", "palm_coast", "Pier Sprint", "sprint", "wet", false, 28, [
+    [-230, 0.4, -30],
+    [-80, 0.5, -10],
+    [40, 0.6, 10],
+    [140, 0.5, -10],
+    [240, 0.4, 20],
   ]),
 ];
 

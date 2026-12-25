@@ -137,6 +137,40 @@
       "waterSize": 210,
       "roadWidth": 11,
       "height": "port"
+    },
+    {
+      "id": "crown_heights",
+      "name": "Crown Heights",
+      "tagline": "Hillside towers, terrace streets, long drops.",
+      "unlockRank": "skilled_racer",
+      "theme": "crown",
+      "defaultSurface": "asphalt",
+      "offroadSurface": "dirt",
+      "weather": ["clear", "fog"],
+      "fog": { "color": "#b7c4ce", "near": 40, "far": 260 },
+      "sky": { "top": "#6f93b5", "bottom": "#e4edf2" },
+      "ground": "#6d675c",
+      "water": false,
+      "roadWidth": 11,
+      "height": "crown"
+    },
+    {
+      "id": "palm_coast",
+      "name": "Palm Coast",
+      "tagline": "Sea boulevard, bright towers, wet evening asphalt.",
+      "unlockRank": "amateur_racer",
+      "theme": "palm",
+      "defaultSurface": "asphalt",
+      "offroadSurface": "sand",
+      "weather": ["clear", "sunset"],
+      "fog": { "color": "#c5d8ea", "near": 50, "far": 300 },
+      "sky": { "top": "#4f8fd4", "bottom": "#d7ecff" },
+      "ground": "#c2b49a",
+      "water": true,
+      "waterPos": [0, -0.3, -200],
+      "waterSize": 210,
+      "roadWidth": 12,
+      "height": "palm"
     }
   ]
 }

@@ -14,9 +14,9 @@ void main() {
     catalog = await GameCatalog.load();
   });
 
-  test('catalog has 24 original cars and 8 cities', () {
+  test('catalog has 24 original cars and 10 cities', () {
     expect(catalog.cars.length, 24);
-    expect(catalog.cities.length, 8);
+    expect(catalog.cities.length, 10);
     expect(catalog.tracks.length, greaterThanOrEqualTo(20));
     expect(catalog.races.length, greaterThanOrEqualTo(30));
     expect(catalog.upgrades.length, 7);
