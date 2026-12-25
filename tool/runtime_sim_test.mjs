@@ -193,3 +193,48 @@ test("expert AI covers more distance than beginner on same car", () => {
   }
   assert.ok(run("expert") > run("beginner"));
 });
+
+test("every city map is a usable street route", () => {
+  const cities = JSON.parse(readFileSync(new URL("../assets/data/cities.json", import.meta.url)));
+  const tracks = JSON.parse(readFileSync(new URL("../assets/data/tracks.json", import.meta.url)));
+  const races = JSON.parse(readFileSync(new URL("../assets/data/races.json", import.meta.url)));
+  assert.equal(cities.cities.length, 8);
+  assert.ok(tracks.tracks.length >= 20);
+  for (const city of cities.cities) {
+    const cityTracks = tracks.tracks.filter((t) => t.cityId === city.id);
+    assert.ok(cityTracks.length >= 2, `${city.id} needs at least two maps`);
+  }
+  for (const track of tracks.tracks) {
+    assert.ok(track.spline.points.length >= 40, `${track.id} is too coarse`);
+    const spline = new Spline(track.spline.points, track.spline.closed);
+    assert.ok(spline.length > 350, `${track.id} is too short`);
+    if (track.spline.closed) {
+      const a = track.spline.points[0];
+      const b = track.spline.points.at(-1);
+      const ax = Array.isArray(a) ? a[0] : a.x;
+      const az = Array.isArray(a) ? a[2] : a.z;
+      const bx = Array.isArray(b) ? b[0] : b.x;
+      const bz = Array.isArray(b) ? b[2] : b.z;
+      assert.ok(Math.hypot(ax - bx, az - bz) < 16, `${track.id} does not close`);
+    }
+  }
+  for (const race of races.races) {
+    assert.ok(tracks.tracks.some((t) => t.id === race.trackId), `${race.id} missing track`);
+  }
+});
+
+test("AI can follow the rebuilt Harbor Loop", () => {
+  const tracks = JSON.parse(readFileSync(new URL("../assets/data/tracks.json", import.meta.url)));
+  const track = tracks.tracks.find((t) => t.id === "nb_harbor_loop");
+  const spline = new Spline(track.spline.points, true);
+  const start = spline.sample(spline.length - 12);
+  const car = createVehicle(hatch.stats, { x: start.x, z: start.z, yaw: start.heading });
+  const ai = createAiState({ difficulty: "pro", personality: "technical" });
+  for (let i = 0; i < 900; i++) {
+    const cmd = driveAi(car, ai, spline, [car], 1 / 60, () => 0.4);
+    stepVehicle(car, cmd, 1 / 60, { surface: "asphalt", preset: "sport", assistHeading: spline.closest(car.x, car.z).heading });
+  }
+  const c = spline.closest(car.x, car.z);
+  assert.ok(c.distance < 16, `AI drifted off Harbor Loop: ${c.distance}`);
+  assert.ok(car.distance > 80, "AI should progress around the city circuit");
+});

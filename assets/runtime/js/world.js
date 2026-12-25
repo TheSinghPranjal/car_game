@@ -1,10 +1,13 @@
 import * as THREE from "three";
 import { heightAt, mulberry32, hashString, Spline } from "./math.js";
 import { buildBuilding } from "./meshes.js";
+import { TIME_PRESETS } from "./render/lighting.js";
 import { StreetLighting } from "./render/lighting.js";
 import { buildCactus, buildFractalTree, buildRock } from "./render/foliage.js";
 import { makeAsphaltMaps, makeGroundMaps } from "./render/textures.js";
 import { buildFlowWater, updateWater } from "./render/water.js";
+import { districtColor, layoutFor, lotsInChunk, onCityStreet, secondarySegments } from "./city_layout.js";
+import { buildBarrierRun, buildBollard, buildCheckpointGate, buildRoadSign, buildStartGantry } from "./render/props.js";
 
 const PRESET = {
   low: { chunk: 2, segs: 10, shadows: false, traffic: 4, particles: 40 },
@@ -36,6 +39,7 @@ export class World {
     this.groundMaps = makeGroundMaps(city.ground);
     this._buildSky();
     this._buildRoad();
+    this._buildCityStreets();
     this._buildGates();
     this._buildLandmarks();
     if (city.water) this._buildWater();
@@ -50,7 +54,9 @@ export class World {
     if (c.distance <= this.roadWidth * 0.55) {
       return this.track.surface || this.city.defaultSurface || "asphalt";
     }
+    if (onCityStreet(this.city, x, z)) return this.city.defaultSurface || "asphalt";
     if (this.city.id === "frost_peak" && Math.hypot(x, z) < 55) return "ice";
+    if (this.city.id === "green_hills" && Math.hypot(x + 20, z - 10) < 42) return "wet";
     return this.city.offroadSurface || "dirt";
   }
 
@@ -87,24 +93,30 @@ export class World {
     updateWater(this.water, dt);
   }
 
-  _buildRoad() {
-    const pts = [];
-    const samples = Math.max(40, Math.floor(this.spline.length / 4));
-    for (let i = 0; i <= samples; i++) {
-      const s = this.spline.sample((i / samples) * this.spline.length);
-      pts.push(s);
-    }
-    const half = this.roadWidth / 2;
+  _roadMaterial(surface) {
+    const color = surface === "ice" ? 0xd5e7f4 : surface === "sand" ? 0xb08958 : 0xffffff;
+    return new THREE.MeshStandardMaterial({
+      color,
+      map: surface === "ice" || surface === "sand" ? null : this.asphalt.color,
+      displacementMap: this.asphalt.displacement,
+      displacementScale: 0.04,
+      roughness: 0.78,
+      metalness: 0.08,
+      side: THREE.DoubleSide,
+    });
+  }
+
+  _ribbon(points, half, yLift, material) {
     const positions = [];
     const indices = [];
-    for (let i = 0; i < pts.length; i++) {
-      const p = pts[i];
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i];
       const nx = -p.tz;
       const nz = p.tx;
-      const y = this.height(p.x, p.z) + 0.22;
+      const y = this.height(p.x, p.z) + yLift;
       positions.push(p.x + nx * half, y, p.z + nz * half);
       positions.push(p.x - nx * half, y, p.z - nz * half);
-      if (i < pts.length - 1) {
+      if (i < points.length - 1) {
         const a = i * 2;
         indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
       }
@@ -113,22 +125,27 @@ export class World {
     geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
     geo.setIndex(indices);
     geo.computeVertexNormals();
-    const color = this.track.surface === "ice" ? 0xd5e7f4 : this.track.surface === "sand" ? 0xb08958 : 0xffffff;
-    const mesh = new THREE.Mesh(
-      geo,
-      new THREE.MeshStandardMaterial({
-        color,
-        map: this.track.surface === "ice" || this.track.surface === "sand" ? null : this.asphalt.color,
-        displacementMap: this.asphalt.displacement,
-        displacementScale: 0.04,
-        roughness: 0.78,
-        metalness: 0.08,
-        side: THREE.DoubleSide,
-      }),
-    );
+    const mesh = new THREE.Mesh(geo, material);
     mesh.receiveShadow = true;
     mesh.renderOrder = 1;
-    this.root.add(mesh);
+    return mesh;
+  }
+
+  _sampleSpline(spline, step = 4) {
+    const pts = [];
+    const samples = Math.max(40, Math.floor(spline.length / step));
+    for (let i = 0; i <= samples; i++) {
+      pts.push(spline.sample((i / samples) * spline.length));
+    }
+    return pts;
+  }
+
+  _buildRoad() {
+    const pts = this._sampleSpline(this.spline, 4);
+    const half = this.roadWidth / 2;
+    const sidewalk = new THREE.MeshStandardMaterial({ color: 0x8b9098, roughness: 0.92 });
+    this.root.add(this._ribbon(pts, half + 2.3, 0.16, sidewalk));
+    this.root.add(this._ribbon(pts, half, 0.22, this._roadMaterial(this.track.surface)));
 
     const edgeMat = new THREE.MeshBasicMaterial({ color: 0xf4f1e8 });
     for (let i = 0; i < pts.length; i += 2) {
@@ -159,41 +176,191 @@ export class World {
       const nz = p.tx;
       this.lighting.addLantern(p.x + nx * (half + 1.4), this.height(p.x, p.z), p.z + nz * (half + 1.4));
     }
+
+    this._buildBarriers(pts, half);
+    this._buildRoadSigns(pts, half);
+  }
+
+  _buildBarriers(pts, half) {
+    const options = { time: TIME_PRESETS[this.timeOfDay] || TIME_PRESETS.day };
+    for (const side of [-1, 1]) {
+      const run = [];
+      for (let i = 0; i < pts.length; i += 2) {
+        const p = pts[i];
+        const nx = -p.tz;
+        const nz = p.tx;
+        const x = p.x + nx * side * (half + 1.55);
+        const z = p.z + nz * side * (half + 1.55);
+        run.push({ x, y: this.height(x, z), z });
+      }
+      if (run.length >= 2) this.root.add(buildBarrierRun(run, this.city.theme, options));
+    }
+  }
+
+  _buildRoadSigns(pts, half) {
+    const options = { time: TIME_PRESETS[this.timeOfDay] || TIME_PRESETS.day };
+    for (let i = 6; i < pts.length - 6; i += 14) {
+      const prev = pts[i - 4];
+      const next = pts[i + 4];
+      const turn = Math.abs(Math.atan2(next.tx, next.tz) - Math.atan2(prev.tx, prev.tz));
+      const p = pts[i];
+      const nx = -p.tz;
+      const nz = p.tx;
+      const side = 1;
+      const x = p.x + nx * side * (half + 2.5);
+      const z = p.z + nz * side * (half + 2.5);
+      if (turn > 0.35) {
+        const sign = buildRoadSign("bend", options);
+        sign.position.set(x, this.height(x, z), z);
+        sign.rotation.y = p.heading;
+        this.root.add(sign);
+      } else if (i % 28 === 0) {
+        const bollard = buildBollard(options);
+        bollard.position.set(x, this.height(x, z), z);
+        this.root.add(bollard);
+      }
+    }
+  }
+
+  _buildCityStreets() {
+    const layout = layoutFor(this.city);
+    const segs = secondarySegments(this.city);
+    if (!segs.length) return;
+    const mat = this._roadMaterial(this.city.defaultSurface);
+    const walk = new THREE.MeshStandardMaterial({ color: 0x7d838c, roughness: 0.94 });
+    for (const seg of segs) {
+      const dx = seg.bx - seg.ax;
+      const dz = seg.bz - seg.az;
+      const len = Math.hypot(dx, dz) || 1;
+      const tx = dx / len;
+      const tz = dz / len;
+      const samples = Math.max(8, Math.floor(len / 8));
+      const runs = [];
+      let run = [];
+      for (let i = 0; i <= samples; i++) {
+        const t = i / samples;
+        const x = seg.ax + dx * t;
+        const z = seg.az + dz * t;
+        const road = this.spline.closest(x, z);
+        if (road.distance < this.roadWidth * 0.7) {
+          if (run.length >= 2) runs.push(run);
+          run = [];
+          continue;
+        }
+        run.push({ x, z, tx, tz, heading: Math.atan2(tx, tz) });
+      }
+      if (run.length >= 2) runs.push(run);
+      for (const pts of runs) {
+        this.root.add(this._ribbon(pts, seg.width * 0.5 + layout.sidewalk, 0.14, walk));
+        this.root.add(this._ribbon(pts, seg.width * 0.5, 0.2, mat));
+      }
+    }
   }
 
   _buildGates() {
     const count = this.track.spline.closed ? 8 : 5;
+    const options = { time: TIME_PRESETS[this.timeOfDay] || TIME_PRESETS.day };
     for (let i = 0; i < count; i++) {
       const s = this.spline.sample((i / count) * this.spline.length);
-      const gate = new THREE.Mesh(
-        new THREE.TorusGeometry(5.5, 0.18, 8, 20),
-        new THREE.MeshStandardMaterial({ color: 0x3da9fc, emissive: 0x3da9fc, emissiveIntensity: 0.8 }),
-      );
-      gate.position.set(s.x, this.height(s.x, s.z) + 3.2, s.z);
+      const gate = buildCheckpointGate(this.roadWidth, options);
+      gate.position.set(s.x, this.height(s.x, s.z), s.z);
       gate.rotation.y = s.heading;
       this.root.add(gate);
       this.gates.push({ along: (i / count) * this.spline.length, x: s.x, z: s.z });
     }
     const start = this.spline.sample(0);
-    const gantry = new THREE.Mesh(
-      new THREE.BoxGeometry(this.roadWidth + 2, 0.4, 0.4),
-      new THREE.MeshStandardMaterial({ color: 0xff3b4a, emissive: 0xff3b4a, emissiveIntensity: 0.5 }),
-    );
-    gantry.position.set(start.x, this.height(start.x, start.z) + 5, start.z);
+    const gantry = buildStartGantry(this.roadWidth, options);
+    gantry.position.set(start.x, this.height(start.x, start.z), start.z);
     gantry.rotation.y = start.heading;
     this.root.add(gantry);
   }
 
+  _place(mesh, x, z, yOff = 0) {
+    mesh.position.x = x;
+    mesh.position.z = z;
+    mesh.position.y = this.height(x, z) + yOff;
+    this.root.add(mesh);
+    return mesh;
+  }
+
   _buildLandmarks() {
     const start = this.spline.sample(0);
-    const garage = buildBuilding(10, 6, 8, 0x243044, 0x3da9fc);
-    garage.position.set(start.x + 18, this.height(start.x + 18, start.z + 10), start.z + 10);
-    this.root.add(garage);
+    const garage = buildBuilding(10, 6, 8, 0x243044, 0x3da9fc, {
+      theme: this.city.theme,
+      kind: "garage",
+      time: TIME_PRESETS[this.timeOfDay] || TIME_PRESETS.day,
+      rng: this.rand,
+    });
+    this._place(garage, start.x + 18, start.z + 10, 0);
+
+    if (this.city.id === "neon_bay" || this.city.id === "midnight_port") {
+      const craneMat = new THREE.MeshStandardMaterial({ color: 0xc45a28, metalness: 0.35, roughness: 0.5 });
+      for (const [x, z] of [
+        [-150, -168],
+        [-70, -168],
+        [40, -172],
+        [130, -166],
+      ]) {
+        const mast = new THREE.Mesh(new THREE.BoxGeometry(1.2, 22, 1.2), craneMat);
+        mast.position.set(x, this.height(x, z) + 11, z);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(18, 0.7, 0.7), craneMat);
+        arm.position.set(x + 7, this.height(x, z) + 21, z);
+        this.root.add(mast, arm);
+      }
+    }
+
+    if (this.city.theme === "industrial" || this.city.theme === "port") {
+      const boxMat = [
+        new THREE.MeshStandardMaterial({ color: 0x8a3b2a, roughness: 0.7 }),
+        new THREE.MeshStandardMaterial({ color: 0x2f5f86, roughness: 0.7 }),
+        new THREE.MeshStandardMaterial({ color: 0x3f6b3a, roughness: 0.7 }),
+      ];
+      for (let i = 0; i < 10; i++) {
+        const x = -90 + (i % 5) * 8;
+        const z = 118 + Math.floor(i / 5) * 6;
+        if (this.spline.closest(x, z).distance < this.roadWidth) continue;
+        const box = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.6, 2.5), boxMat[i % 3]);
+        box.position.set(x, this.height(x, z) + 1.3, z);
+        box.castShadow = true;
+        this.root.add(box);
+      }
+    }
+
+    if (this.city.id === "old_quarter") {
+      const tower = buildBuilding(7, 22, 7, 0x5a4638, 0xffd7a0, {
+        theme: this.city.theme,
+        time: TIME_PRESETS[this.timeOfDay] || TIME_PRESETS.day,
+        rng: this.rand,
+      });
+      this._place(tower, 0, 0, 0);
+    }
   }
 
   _buildWater() {
     const sun = this.lighting.sun.position.clone();
     this.water = buildFlowWater(this.scene, this.city, sun);
+  }
+
+  _nearRoad(x, z, pad = 8) {
+    if (this.spline.closest(x, z).distance < this.roadWidth * 0.9 + pad) return true;
+    return onCityStreet(this.city, x, z);
+  }
+
+  _lotBlocked(lot) {
+    const radius = Math.hypot(lot.w, lot.d) * 0.55 + 3.5;
+    if (this.spline.closest(lot.x, lot.z).distance < this.roadWidth * 0.5 + radius) return true;
+    const layoutStreet = onCityStreet(this.city, lot.x, lot.z);
+    if (layoutStreet) return true;
+    const corners = [
+      [lot.w * 0.5, lot.d * 0.5],
+      [lot.w * 0.5, -lot.d * 0.5],
+      [-lot.w * 0.5, lot.d * 0.5],
+      [-lot.w * 0.5, -lot.d * 0.5],
+    ];
+    for (const [dx, dz] of corners) {
+      if (this.spline.closest(lot.x + dx, lot.z + dz).distance < this.roadWidth * 0.55 + 2.2) return true;
+    }
+    return false;
   }
 
   _buildChunk(ix, iz, size) {
@@ -220,28 +387,52 @@ export class World {
 
     const rng = mulberry32(hashString(`${this.city.id}:${ix}:${iz}`));
     const theme = this.city.theme;
-    const count = theme === "industrial" || theme === "coastal_metro" ? 7 : 5;
-    for (let i = 0; i < count; i++) {
-      const x = ox + (rng() - 0.5) * size * 0.9;
-      const z = oz + (rng() - 0.5) * size * 0.9;
-      const road = this.spline.closest(x, z);
-      if (road.distance < this.roadWidth * 0.9 + 6) continue;
-      if (theme === "coastal_metro" || theme === "industrial") {
-        const h = theme === "coastal_metro" ? 12 + rng() * 38 : 6 + rng() * 10;
-        const b = buildBuilding(6 + rng() * 8, h, 6 + rng() * 8, theme === "industrial" ? 0x4a433c : 0x2b3b55, 0x88c0ff);
-        b.position.x = x;
-        b.position.z = z;
-        b.position.y = this.height(x, z) + h / 2;
-        group.add(b);
-      } else {
-        const kind = theme === "desert" ? "cactus" : theme === "alpine" || theme === "countryside" ? "pine" : "oak";
-        const tree = kind === "cactus" ? buildCactus() : buildFractalTree(kind, rng);
-        tree.position.set(x, this.height(x, z), z);
-        group.add(tree);
-        if (rng() > 0.55) {
+    const urban = theme === "coastal_metro" || theme === "industrial" || theme === "old_quarter" || theme === "port";
+    const lots = lotsInChunk(this.city, ox, oz, size, rng);
+    for (const lot of lots) {
+      if (this._lotBlocked(lot)) continue;
+      const color = districtColor(this.city, lot);
+      const emissive = urban ? 0x88c0ff : 0x000000;
+      const b = buildBuilding(lot.w, lot.h, lot.d, color, emissive, {
+        theme: this.city.theme,
+        rng,
+        time: TIME_PRESETS[this.timeOfDay] || TIME_PRESETS.day,
+        nightWindows: this.timeOfDay === "night" || this.timeOfDay === "evening",
+      });
+      b.position.x = lot.x;
+      b.position.z = lot.z;
+      b.position.y = this.height(lot.x, lot.z);
+      b.rotation.y = lot.yaw || 0;
+      group.add(b);
+    }
+
+    if (!urban) {
+      const count = theme === "canyon" ? 6 : 5;
+      for (let i = 0; i < count; i++) {
+        const x = ox + (rng() - 0.5) * size * 0.9;
+        const z = oz + (rng() - 0.5) * size * 0.9;
+        if (this._nearRoad(x, z, 6)) continue;
+        const kind = theme === "desert" || theme === "canyon" ? "cactus" : theme === "alpine" || theme === "countryside" ? "pine" : "oak";
+        if (theme !== "canyon" || rng() > 0.45) {
+          const tree = kind === "cactus" ? buildCactus() : buildFractalTree(kind, rng);
+          tree.position.set(x, this.height(x, z), z);
+          group.add(tree);
+        }
+        if (rng() > 0.5) {
           const rock = buildRock(0.6 + rng() * 0.8);
           rock.position.set(x + 2.5, this.height(x + 2.5, z + 1.5), z + 1.5);
           group.add(rock);
+        }
+      }
+    } else {
+      for (let i = 0; i < 3; i++) {
+        const x = ox + (rng() - 0.5) * size * 0.8;
+        const z = oz + (rng() - 0.5) * size * 0.8;
+        if (this._nearRoad(x, z, 5)) continue;
+        if (rng() > 0.55) {
+          const tree = buildFractalTree("oak", rng);
+          tree.position.set(x, this.height(x, z), z);
+          group.add(tree);
         }
       }
     }

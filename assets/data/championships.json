@@ -80,6 +80,45 @@
       ],
       "rewardCredits": 15000,
       "rewardRep": 500
+    },
+    {
+      "id": "old_quarter_cup",
+      "name": "Old Quarter Cup",
+      "cityId": "old_quarter",
+      "requiredRank": "amateur_racer",
+      "raceIds": [
+        "oq_circuit_race",
+        "oq_market_race",
+        "oq_tt"
+      ],
+      "rewardCredits": 6200,
+      "rewardRep": 240
+    },
+    {
+      "id": "canyon_masters",
+      "name": "Canyon Masters",
+      "cityId": "redstone_canyon",
+      "requiredRank": "skilled_racer",
+      "raceIds": [
+        "rc_switch",
+        "rc_rim_race",
+        "rc_tt"
+      ],
+      "rewardCredits": 7800,
+      "rewardRep": 300
+    },
+    {
+      "id": "midnight_port_cup",
+      "name": "Midnight Port Cup",
+      "cityId": "midnight_port",
+      "requiredRank": "professional_racer",
+      "raceIds": [
+        "mp_pier_race",
+        "mp_crane_race",
+        "mp_tt"
+      ],
+      "rewardCredits": 9000,
+      "rewardRep": 340
     }
   ]
 }

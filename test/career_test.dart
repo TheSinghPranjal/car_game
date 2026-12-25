@@ -14,11 +14,18 @@ void main() {
     catalog = await GameCatalog.load();
   });
 
-  test('catalog has 24 original cars and 5 cities', () {
+  test('catalog has 24 original cars and 8 cities', () {
     expect(catalog.cars.length, 24);
-    expect(catalog.cities.length, 5);
-    expect(catalog.races.length, greaterThanOrEqualTo(20));
+    expect(catalog.cities.length, 8);
+    expect(catalog.tracks.length, greaterThanOrEqualTo(20));
+    expect(catalog.races.length, greaterThanOrEqualTo(30));
     expect(catalog.upgrades.length, 7);
+    for (final city in catalog.cities) {
+      expect(catalog.tracks.where((t) => t.cityId == city.id).length, greaterThanOrEqualTo(2));
+    }
+    for (final race in catalog.races) {
+      expect(catalog.tracks.any((t) => t.id == race.trackId), isTrue);
+    }
   });
 
   test('engine upgrades raise power', () {

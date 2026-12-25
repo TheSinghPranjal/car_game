@@ -119,24 +119,29 @@ export class StreetLighting {
 
   addLantern(x, y, z) {
     const group = new THREE.Group();
-    const pole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.08, 0.1, 4.2, 6),
-      new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.6 }),
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.55, metalness: 0.35 });
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 4.4, 8), poleMat);
+    pole.position.y = 2.2;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 0.08), poleMat);
+    arm.position.set(0.48, 4.28, 0);
+    const hood = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.34, 0.16, 10),
+      poleMat,
     );
-    pole.position.y = 2.1;
+    hood.position.set(0.95, 4.22, 0);
     const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.22, 10, 8),
+      new THREE.SphereGeometry(0.18, 10, 8),
       new THREE.MeshStandardMaterial({
         color: 0xffe2a8,
         emissive: 0xffc978,
         emissiveIntensity: 1.6 + this.time.lantern,
       }),
     );
-    bulb.position.y = 4.25;
-    group.add(pole, bulb);
+    bulb.position.set(0.95, 4.08, 0);
+    group.add(pole, arm, hood, bulb);
     if (this.time.lantern > 0.2 && this.lanterns.length % 2 == 0) {
       const light = new THREE.PointLight(0xffd19a, 1.4 * this.time.lantern, 22, 2);
-      light.position.y = 4.2;
+      light.position.set(0.95, 4.08, 0);
       group.add(light);
       const shaft = new THREE.Mesh(
         new THREE.ConeGeometry(1.6, 5.2, 12, 1, true),

@@ -1,6 +1,6 @@
 # City Asset Bible
 
-Five original cities. Layouts are fictional spline graphs, not copies of real circuits or copyrighted game maps.
+Eight original cities. Layouts are fictional street graphs, not copies of real circuits or copyrighted game maps. Urban cities use block grids, sidewalks, and lots aligned to streets. Race routes follow those streets with rounded corners instead of oval loops.
 
 ## Neon Bay
 
@@ -21,6 +21,18 @@ Alpine village, snow terrain tint, frozen lake (ice surface), pine + rock, cold 
 ## Industrial District
 
 Warehouses, container stacks, sodium night lighting, narrow corridors, canal.
+
+## Old Quarter
+
+Dense stone blocks, market streets, a central tower, short city straights.
+
+## Redstone Canyon
+
+Switchback climbs, rim circuit, sparse roadside buildings, red rock terrain.
+
+## Midnight Port
+
+Harbor grid, cranes, container rows, wet pier asphalt.
 
 ## Shared city kit
 

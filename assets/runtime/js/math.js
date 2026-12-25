@@ -43,7 +43,9 @@ export function hashString(str) {
 
 export class Spline {
   constructor(points, closed = true) {
-    this.points = points.map((p) => ({ x: p.x, y: p.y ?? 0, z: p.z }));
+    this.points = points.map((p) =>
+      Array.isArray(p) ? { x: p[0], y: p[1] ?? 0, z: p[2] } : { x: p.x, y: p.y ?? 0, z: p.z },
+    );
     this.closed = closed;
     this.seg = [];
     this.length = 0;
@@ -117,15 +119,21 @@ export class Spline {
 export function heightAt(kind, x, z) {
   switch (kind) {
     case "neon":
-      return 0.4 + Math.sin(x * 0.01) * 0.4 + (z < -140 ? -1.6 : 0);
+      return 0.4 + Math.sin(x * 0.01) * 0.25 + (z < -150 ? -1.8 : 0);
     case "dust":
       return 2 + Math.sin(x * 0.02) * 3 + Math.cos(z * 0.018) * 2.4 + mesa(x, z);
     case "hills":
-      return 4 + Math.sin(x * 0.015) * 6 + Math.cos(z * 0.013) * 5 + Math.sin((x + z) * 0.03) * 1.5;
+      return 4 + Math.sin(x * 0.015) * 6 + Math.cos(z * 0.013) * 5 + Math.sin((x + z) * 0.03) * 1.5 - lake(x + 20, z - 10) * 2.4;
     case "frost":
       return 3 + Math.abs(Math.sin(x * 0.012)) * 8 + Math.abs(Math.cos(z * 0.011)) * 6 - lake(x, z) * 3.2;
     case "industrial":
-      return 0.3 + (Math.abs(z) < 18 ? -0.8 : 0);
+      return 0.3 + (Math.abs(z) < 18 ? -0.8 : 0) + (z < -145 ? -1.1 : 0);
+    case "quarter":
+      return 0.5 + Math.sin(x * 0.02) * 0.18 + Math.cos(z * 0.018) * 0.14;
+    case "canyon":
+      return 6 + Math.abs(Math.sin(x * 0.011)) * 10 + Math.abs(Math.cos(z * 0.01)) * 8 + ridge(x, z);
+    case "port":
+      return 0.32 + (z < -150 ? -1.5 : 0) + Math.sin(x * 0.02) * 0.08;
     default:
       return 0.4;
   }
@@ -139,4 +147,9 @@ function mesa(x, z) {
 function lake(x, z) {
   const d = Math.hypot(x, z);
   return d < 55 ? 1 : 0;
+}
+
+function ridge(x, z) {
+  const d = Math.abs(z - Math.sin(x * 0.02) * 40);
+  return d < 28 ? (28 - d) * 0.18 : 0;
 }

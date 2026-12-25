@@ -113,12 +113,27 @@ class _LanHostScreenState extends ConsumerState<LanHostScreen> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: lobby.cityId,
-                  decoration: const InputDecoration(labelText: 'Map'),
+                  decoration: const InputDecoration(labelText: 'City'),
                   items: catalog.cities.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))).toList(),
                   onChanged: (v) {
                     if (v == null) return;
                     lobby.cityId = v;
                     lobby.trackId = catalog.tracks.firstWhere((t) => t.cityId == v).id;
+                    _server?.updateLobby();
+                    setState(() {});
+                  },
+                ),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('${lobby.cityId}-${lobby.trackId}'),
+                  initialValue: lobby.trackId,
+                  decoration: const InputDecoration(labelText: 'Map'),
+                  items: catalog.tracks
+                      .where((t) => t.cityId == lobby.cityId)
+                      .map((t) => DropdownMenuItem(value: t.id, child: Text(t.name)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v == null) return;
+                    lobby.trackId = v;
                     _server?.updateLobby();
                     setState(() {});
                   },
