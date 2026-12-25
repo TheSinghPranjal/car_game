@@ -1,0 +1,88 @@
+{
+  "presets": [
+    {
+      "id": "beginner",
+      "name": "Beginner",
+      "steerAssist": 0.55,
+      "stability": 0.7,
+      "abs": 0.8,
+      "tcs": 0.8,
+      "driftHelp": 0.2
+    },
+    {
+      "id": "balanced",
+      "name": "Balanced",
+      "steerAssist": 0.3,
+      "stability": 0.4,
+      "abs": 0.5,
+      "tcs": 0.45,
+      "driftHelp": 0.35
+    },
+    {
+      "id": "sport",
+      "name": "Sport",
+      "steerAssist": 0.15,
+      "stability": 0.2,
+      "abs": 0.3,
+      "tcs": 0.25,
+      "driftHelp": 0.45
+    },
+    {
+      "id": "drift",
+      "name": "Drift",
+      "steerAssist": 0.1,
+      "stability": 0.05,
+      "abs": 0.2,
+      "tcs": 0.05,
+      "driftHelp": 0.85
+    },
+    {
+      "id": "offroad",
+      "name": "Off-road",
+      "steerAssist": 0.25,
+      "stability": 0.35,
+      "abs": 0.4,
+      "tcs": 0.2,
+      "driftHelp": 0.3
+    },
+    {
+      "id": "professional",
+      "name": "Professional",
+      "steerAssist": 0.0,
+      "stability": 0.0,
+      "abs": 0.0,
+      "tcs": 0.0,
+      "driftHelp": 0.5
+    }
+  ],
+  "surfaces": {
+    "asphalt": {
+      "grip": 1.0,
+      "rolling": 0.015
+    },
+    "wet": {
+      "grip": 0.78,
+      "rolling": 0.018
+    },
+    "sand": {
+      "grip": 0.62,
+      "rolling": 0.045
+    },
+    "gravel": {
+      "grip": 0.7,
+      "rolling": 0.032
+    },
+    "snow": {
+      "grip": 0.58,
+      "rolling": 0.028
+    },
+    "ice": {
+      "grip": 0.38,
+      "rolling": 0.012
+    },
+    "dirt": {
+      "grip": 0.74,
+      "rolling": 0.03
+    }
+  }
+}

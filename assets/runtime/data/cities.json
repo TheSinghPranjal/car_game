@@ -1,0 +1,135 @@
+{
+  "cities": [
+    {
+      "id": "neon_bay",
+      "name": "Neon Bay",
+      "tagline": "Coastal glass, wet asphalt, midnight bridges.",
+      "unlockRank": "rookie",
+      "theme": "coastal_metro",
+      "defaultSurface": "asphalt",
+      "offroadSurface": "wet",
+      "weather": [
+        "sunset",
+        "night",
+        "rain"
+      ],
+      "fog": {
+        "color": "#1a2740",
+        "near": 40,
+        "far": 280
+      },
+      "sky": {
+        "top": "#0b1530",
+        "bottom": "#f08a4b"
+      },
+      "ground": "#2a3544",
+      "water": true,
+      "roadWidth": 12,
+      "height": "neon"
+    },
+    {
+      "id": "dust_valley",
+      "name": "Dust Valley",
+      "tagline": "Heat shimmer, mesa cuts, sand in the teeth.",
+      "unlockRank": "street_driver",
+      "theme": "desert",
+      "defaultSurface": "asphalt",
+      "offroadSurface": "sand",
+      "weather": [
+        "clear",
+        "dust"
+      ],
+      "fog": {
+        "color": "#c4a574",
+        "near": 50,
+        "far": 320
+      },
+      "sky": {
+        "top": "#4ea0d9",
+        "bottom": "#f3d2a2"
+      },
+      "ground": "#c2a36b",
+      "water": false,
+      "roadWidth": 13,
+      "height": "dust"
+    },
+    {
+      "id": "green_hills",
+      "name": "Green Hills",
+      "tagline": "Fog, forests, and roads that never stay flat.",
+      "unlockRank": "amateur_racer",
+      "theme": "countryside",
+      "defaultSurface": "asphalt",
+      "offroadSurface": "dirt",
+      "weather": [
+        "fog",
+        "clear"
+      ],
+      "fog": {
+        "color": "#9aaf9a",
+        "near": 30,
+        "far": 220
+      },
+      "sky": {
+        "top": "#8fb7d6",
+        "bottom": "#d7e6c9"
+      },
+      "ground": "#4f7a45",
+      "water": true,
+      "roadWidth": 11,
+      "height": "hills"
+    },
+    {
+      "id": "frost_peak",
+      "name": "Frost Peak",
+      "tagline": "Thin air, black ice, alpine night.",
+      "unlockRank": "professional_racer",
+      "theme": "alpine",
+      "defaultSurface": "snow",
+      "offroadSurface": "ice",
+      "weather": [
+        "snow",
+        "clear"
+      ],
+      "fog": {
+        "color": "#c9d7e6",
+        "near": 28,
+        "far": 200
+      },
+      "sky": {
+        "top": "#7ea0c4",
+        "bottom": "#e8eef5"
+      },
+      "ground": "#dfe7ef",
+      "water": true,
+      "roadWidth": 11,
+      "height": "frost"
+    },
+    {
+      "id": "industrial_district",
+      "name": "Industrial District",
+      "tagline": "Sodium light, container canyons, no runoff.",
+      "unlockRank": "skilled_racer",
+      "theme": "industrial",
+      "defaultSurface": "asphalt",
+      "offroadSurface": "gravel",
+      "weather": [
+        "night",
+        "rain"
+      ],
+      "fog": {
+        "color": "#2a241c",
+        "near": 24,
+        "far": 180
+      },
+      "sky": {
+        "top": "#14110e",
+        "bottom": "#5a4630"
+      },
+      "ground": "#2b2a28",
+      "water": true,
+      "roadWidth": 10,
+      "height": "industrial"
+    }
+  ]
+}

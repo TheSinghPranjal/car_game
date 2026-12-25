@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="The Lazy Bear Club">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3DA9FC"/>
+      <stop offset="1" stop-color="#FF3B4A"/>
+    </linearGradient>
+  </defs>
+  <circle cx="64" cy="64" r="60" fill="#101826" stroke="url(#g)" stroke-width="4"/>
+  <circle cx="40" cy="38" r="12" fill="#C48A4A"/>
+  <circle cx="88" cy="38" r="12" fill="#C48A4A"/>
+  <ellipse cx="64" cy="70" rx="34" ry="30" fill="#D7A15A"/>
+  <ellipse cx="64" cy="78" rx="18" ry="14" fill="#F0D2A0"/>
+  <circle cx="52" cy="64" r="4" fill="#1A1F29"/>
+  <circle cx="76" cy="64" r="4" fill="#1A1F29"/>
+  <ellipse cx="64" cy="76" rx="5" ry="3.5" fill="#1A1F29"/>
+  <circle cx="64" cy="104" r="14" fill="none" stroke="#E8EEF7" stroke-width="3"/>
+  <circle cx="64" cy="104" r="4" fill="#E8EEF7"/>
+  <path d="M64 90v6M64 112v6M50 104h6M72 104h6" stroke="#E8EEF7" stroke-width="2"/>
+</svg>

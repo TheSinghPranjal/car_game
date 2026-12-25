@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>STREET RUSH 3D Runtime</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./css/hud.css" />
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+    </script>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="rotateHint">Rotate your phone to landscape</div>
+    <div id="hud">
+      <div class="top">
+        <div class="pill"><div id="speed">0</div><div>KM/H · <span id="gear">1</span></div>
+          <div id="nitroWrap"><div id="nitroFill"></div></div>
+          <div id="nitroLabel">NOS 100%</div>
+        </div>
+        <div class="pill"><div id="place">P1</div><div id="lap">LAP 1</div><div id="timer">0:00.000</div></div>
+      </div>
+      <div id="countdown"></div>
+      <div id="msg"></div>
+      <button id="pauseBtn" class="pill">PAUSE</button>
+      <div id="controls" data-layout="standard" data-size="normal" data-height="normal">
+        <div id="steerPad">
+          <div id="steerThumb"></div>
+          <span>STEER</span>
+        </div>
+        <button class="btn" id="btnL">◀</button>
+        <button class="btn" id="btnR">▶</button>
+        <div id="pedals">
+          <button class="btn" id="btnGas">GAS</button>
+          <button class="btn" id="btnBrake">BRK</button>
+          <button class="btn" id="btnNitro">NOS</button>
+          <button class="btn" id="btnHb">HB</button>
+        </div>
+        <div id="wheel"></div>
+      </div>
+    </div>
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>

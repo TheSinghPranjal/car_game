@@ -1,0 +1,94 @@
+{
+  "paints": [
+    "#F4F7FB",
+    "#1A1F29",
+    "#E23B3B",
+    "#3DA9FC",
+    "#FFB020",
+    "#22C55E",
+    "#A855F7",
+    "#F97316"
+  ],
+  "wheels": [
+    {
+      "id": "stock",
+      "name": "Stock",
+      "price": 0
+    },
+    {
+      "id": "mesh",
+      "name": "Mesh Five",
+      "price": 800
+    },
+    {
+      "id": "deep",
+      "name": "Deep Dish",
+      "price": 1400
+    },
+    {
+      "id": "rally",
+      "name": "Rally Steel",
+      "price": 1100
+    }
+  ],
+  "spoilers": [
+    {
+      "id": "none",
+      "name": "None",
+      "price": 0,
+      "massKg": 0,
+      "downforce": 0
+    },
+    {
+      "id": "lip",
+      "name": "Lip",
+      "price": 600,
+      "massKg": 4,
+      "downforce": 0.02
+    },
+    {
+      "id": "gt",
+      "name": "GT Wing",
+      "price": 1600,
+      "massKg": 9,
+      "downforce": 0.05
+    }
+  ],
+  "kits": [
+    {
+      "id": "stock",
+      "name": "Stock",
+      "price": 0,
+      "massKg": 0,
+      "dragCd": 0
+    },
+    {
+      "id": "street",
+      "name": "Street Kit",
+      "price": 2200,
+      "massKg": 12,
+      "dragCd": -0.01
+    },
+    {
+      "id": "wide",
+      "name": "Widebody",
+      "price": 3800,
+      "massKg": 18,
+      "dragCd": 0.01
+    }
+  ],
+  "neon": [
+    "#000000",
+    "#3DA9FC",
+    "#FF3B4A",
+    "#22D3EE",
+    "#A855F7"
+  ],
+  "plates": [
+    "RUSH",
+    "LBRC",
+    "NEON",
+    "DUST",
+    "PEAK"
+  ]
+}
