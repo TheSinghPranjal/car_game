@@ -8,22 +8,13 @@
       "theme": "coastal_metro",
       "defaultSurface": "asphalt",
       "offroadSurface": "wet",
-      "weather": [
-        "sunset",
-        "night",
-        "rain"
-      ],
-      "fog": {
-        "color": "#1a2740",
-        "near": 40,
-        "far": 280
-      },
-      "sky": {
-        "top": "#0b1530",
-        "bottom": "#f08a4b"
-      },
+      "weather": ["sunset", "night", "rain"],
+      "fog": { "color": "#1a2740", "near": 40, "far": 280 },
+      "sky": { "top": "#0b1530", "bottom": "#f08a4b" },
       "ground": "#2a3544",
       "water": true,
+      "waterPos": [0, -0.35, -210],
+      "waterSize": 220,
       "roadWidth": 12,
       "height": "neon"
     },
@@ -35,19 +26,9 @@
       "theme": "desert",
       "defaultSurface": "asphalt",
       "offroadSurface": "sand",
-      "weather": [
-        "clear",
-        "dust"
-      ],
-      "fog": {
-        "color": "#c4a574",
-        "near": 50,
-        "far": 320
-      },
-      "sky": {
-        "top": "#4ea0d9",
-        "bottom": "#f3d2a2"
-      },
+      "weather": ["clear", "dust"],
+      "fog": { "color": "#c4a574", "near": 50, "far": 320 },
+      "sky": { "top": "#4ea0d9", "bottom": "#f3d2a2" },
       "ground": "#c2a36b",
       "water": false,
       "roadWidth": 13,
@@ -61,49 +42,31 @@
       "theme": "countryside",
       "defaultSurface": "asphalt",
       "offroadSurface": "dirt",
-      "weather": [
-        "fog",
-        "clear"
-      ],
-      "fog": {
-        "color": "#9aaf9a",
-        "near": 30,
-        "far": 220
-      },
-      "sky": {
-        "top": "#8fb7d6",
-        "bottom": "#d7e6c9"
-      },
+      "weather": ["fog", "clear"],
+      "fog": { "color": "#9aaf9a", "near": 30, "far": 220 },
+      "sky": { "top": "#8fb7d6", "bottom": "#d7e6c9" },
       "ground": "#4f7a45",
       "water": true,
+      "waterPos": [-20, 0.15, 10],
+      "waterSize": 90,
       "roadWidth": 11,
       "height": "hills"
     },
     {
-      "id": "frost_peak",
-      "name": "Frost Peak",
-      "tagline": "Thin air, black ice, alpine night.",
-      "unlockRank": "professional_racer",
-      "theme": "alpine",
-      "defaultSurface": "snow",
-      "offroadSurface": "ice",
-      "weather": [
-        "snow",
-        "clear"
-      ],
-      "fog": {
-        "color": "#c9d7e6",
-        "near": 28,
-        "far": 200
-      },
-      "sky": {
-        "top": "#7ea0c4",
-        "bottom": "#e8eef5"
-      },
-      "ground": "#dfe7ef",
-      "water": true,
-      "roadWidth": 11,
-      "height": "frost"
+      "id": "old_quarter",
+      "name": "Old Quarter",
+      "tagline": "Stone streets, market squares, tight city blocks.",
+      "unlockRank": "amateur_racer",
+      "theme": "old_quarter",
+      "defaultSurface": "asphalt",
+      "offroadSurface": "dirt",
+      "weather": ["clear", "fog"],
+      "fog": { "color": "#b7aa98", "near": 36, "far": 240 },
+      "sky": { "top": "#6f8eae", "bottom": "#e6d3b4" },
+      "ground": "#5c5348",
+      "water": false,
+      "roadWidth": 10,
+      "height": "quarter"
     },
     {
       "id": "industrial_district",
@@ -113,23 +76,67 @@
       "theme": "industrial",
       "defaultSurface": "asphalt",
       "offroadSurface": "gravel",
-      "weather": [
-        "night",
-        "rain"
-      ],
-      "fog": {
-        "color": "#2a241c",
-        "near": 24,
-        "far": 180
-      },
-      "sky": {
-        "top": "#14110e",
-        "bottom": "#5a4630"
-      },
+      "weather": ["night", "rain"],
+      "fog": { "color": "#2a241c", "near": 24, "far": 180 },
+      "sky": { "top": "#14110e", "bottom": "#5a4630" },
       "ground": "#2b2a28",
       "water": true,
+      "waterPos": [0, -0.55, -168],
+      "waterSize": 160,
       "roadWidth": 10,
       "height": "industrial"
+    },
+    {
+      "id": "redstone_canyon",
+      "name": "Redstone Canyon",
+      "tagline": "Switchbacks, rim roads, and red rock walls.",
+      "unlockRank": "skilled_racer",
+      "theme": "canyon",
+      "defaultSurface": "asphalt",
+      "offroadSurface": "gravel",
+      "weather": ["clear", "dust"],
+      "fog": { "color": "#c48a62", "near": 42, "far": 280 },
+      "sky": { "top": "#3f7fb8", "bottom": "#e2b48a" },
+      "ground": "#8a4e32",
+      "water": false,
+      "roadWidth": 11,
+      "height": "canyon"
+    },
+    {
+      "id": "frost_peak",
+      "name": "Frost Peak",
+      "tagline": "Thin air, black ice, alpine night.",
+      "unlockRank": "professional_racer",
+      "theme": "alpine",
+      "defaultSurface": "snow",
+      "offroadSurface": "ice",
+      "weather": ["snow", "clear"],
+      "fog": { "color": "#c9d7e6", "near": 28, "far": 200 },
+      "sky": { "top": "#7ea0c4", "bottom": "#e8eef5" },
+      "ground": "#dfe7ef",
+      "water": true,
+      "waterPos": [0, 0.02, 0],
+      "waterSize": 110,
+      "roadWidth": 11,
+      "height": "frost"
+    },
+    {
+      "id": "midnight_port",
+      "name": "Midnight Port",
+      "tagline": "Cranes, wet piers, and sodium harbor light.",
+      "unlockRank": "professional_racer",
+      "theme": "port",
+      "defaultSurface": "asphalt",
+      "offroadSurface": "wet",
+      "weather": ["night", "rain"],
+      "fog": { "color": "#1b2430", "near": 26, "far": 210 },
+      "sky": { "top": "#0c1422", "bottom": "#3d4d63" },
+      "ground": "#24303a",
+      "water": true,
+      "waterPos": [0, -0.4, -200],
+      "waterSize": 210,
+      "roadWidth": 11,
+      "height": "port"
     }
   ]
 }

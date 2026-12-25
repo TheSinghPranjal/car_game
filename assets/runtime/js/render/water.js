@@ -3,7 +3,7 @@ import { Water } from "three/addons/objects/Water.js";
 import { makeFlowMap, makeWaterNormals } from "./textures.js";
 
 export function buildFlowWater(scene, city, sunDir) {
-  const size = city.id === "frost_peak" ? 110 : 150;
+  const size = city.waterSize || (city.id === "frost_peak" ? 110 : 150);
   const geo = new THREE.PlaneGeometry(size, size, 32, 32);
   const water = new Water(geo, {
     textureWidth: 256,
@@ -16,8 +16,8 @@ export function buildFlowWater(scene, city, sunDir) {
     fog: !!scene.fog,
   });
   water.rotation.x = -Math.PI / 2;
-  water.position.y = city.id === "neon_bay" ? -0.8 : 0.05;
-  if (city.id === "neon_bay") water.position.set(0, -0.2, -188);
+  const pos = city.waterPos || [0, city.id === "neon_bay" ? -0.2 : 0.05, city.id === "neon_bay" ? -188 : 0];
+  water.position.set(pos[0], pos[1], pos[2]);
   water.userData.flow = makeFlowMap();
   scene.add(water);
   return water;

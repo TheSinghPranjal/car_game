@@ -482,6 +482,300 @@
         "silver": 2,
         "bronze": 3
       }
+    },
+    {
+      "id": "nb_downtown",
+      "name": "Downtown Grid",
+      "cityId": "neon_bay",
+      "trackId": "nb_downtown_grid",
+      "mode": "circuit",
+      "requiredRank": "street_driver",
+      "laps": 2,
+      "opponents": 5,
+      "difficulty": "amateur",
+      "timeLimitSec": 0,
+      "purse": 1400,
+      "reputation": 70,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "dv_canyon",
+      "name": "Canyon Cut",
+      "cityId": "dust_valley",
+      "trackId": "dv_canyon_cut",
+      "mode": "sprint",
+      "requiredRank": "amateur_racer",
+      "laps": 1,
+      "opponents": 4,
+      "difficulty": "pro",
+      "timeLimitSec": 0,
+      "purse": 1750,
+      "reputation": 80,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "gh_lake",
+      "name": "Lakeside Lane",
+      "cityId": "green_hills",
+      "trackId": "gh_lakeside",
+      "mode": "circuit",
+      "requiredRank": "skilled_racer",
+      "laps": 2,
+      "opponents": 5,
+      "difficulty": "pro",
+      "timeLimitSec": 0,
+      "purse": 1950,
+      "reputation": 88,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "oq_circuit_race",
+      "name": "Quarter Circuit",
+      "cityId": "old_quarter",
+      "trackId": "oq_circuit",
+      "mode": "circuit",
+      "requiredRank": "amateur_racer",
+      "laps": 2,
+      "opponents": 5,
+      "difficulty": "pro",
+      "timeLimitSec": 0,
+      "purse": 1850,
+      "reputation": 85,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "oq_market_race",
+      "name": "Market Dash",
+      "cityId": "old_quarter",
+      "trackId": "oq_market",
+      "mode": "sprint",
+      "requiredRank": "amateur_racer",
+      "laps": 1,
+      "opponents": 4,
+      "difficulty": "pro",
+      "timeLimitSec": 0,
+      "purse": 1700,
+      "reputation": 78,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "oq_tt",
+      "name": "Stone Clock",
+      "cityId": "old_quarter",
+      "trackId": "oq_circuit",
+      "mode": "time_trial",
+      "requiredRank": "skilled_racer",
+      "laps": 2,
+      "opponents": 0,
+      "difficulty": "amateur",
+      "timeLimitSec": 0,
+      "purse": 1600,
+      "reputation": 72,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "id_docks",
+      "name": "Dockside Night",
+      "cityId": "industrial_district",
+      "trackId": "id_dockside",
+      "mode": "circuit",
+      "requiredRank": "skilled_racer",
+      "laps": 2,
+      "opponents": 5,
+      "difficulty": "elite",
+      "timeLimitSec": 0,
+      "purse": 2200,
+      "reputation": 98,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "rc_switch",
+      "name": "Switchback Run",
+      "cityId": "redstone_canyon",
+      "trackId": "rc_switchback",
+      "mode": "sprint",
+      "requiredRank": "skilled_racer",
+      "laps": 1,
+      "opponents": 4,
+      "difficulty": "elite",
+      "timeLimitSec": 0,
+      "purse": 2300,
+      "reputation": 105,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "rc_rim_race",
+      "name": "Rim Circuit",
+      "cityId": "redstone_canyon",
+      "trackId": "rc_rim",
+      "mode": "circuit",
+      "requiredRank": "skilled_racer",
+      "laps": 2,
+      "opponents": 5,
+      "difficulty": "elite",
+      "timeLimitSec": 0,
+      "purse": 2450,
+      "reputation": 112,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "rc_tt",
+      "name": "Canyon Clock",
+      "cityId": "redstone_canyon",
+      "trackId": "rc_rim",
+      "mode": "time_trial",
+      "requiredRank": "professional_racer",
+      "laps": 2,
+      "opponents": 0,
+      "difficulty": "amateur",
+      "timeLimitSec": 0,
+      "purse": 2100,
+      "reputation": 96,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "fp_hairpin_race",
+      "name": "Hairpin Drop",
+      "cityId": "frost_peak",
+      "trackId": "fp_hairpins",
+      "mode": "sprint",
+      "requiredRank": "professional_racer",
+      "laps": 1,
+      "opponents": 4,
+      "difficulty": "elite",
+      "timeLimitSec": 0,
+      "purse": 2550,
+      "reputation": 118,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "mp_pier_race",
+      "name": "Pier Circuit",
+      "cityId": "midnight_port",
+      "trackId": "mp_pier",
+      "mode": "circuit",
+      "requiredRank": "professional_racer",
+      "laps": 2,
+      "opponents": 5,
+      "difficulty": "elite",
+      "timeLimitSec": 0,
+      "purse": 2700,
+      "reputation": 122,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "mp_crane_race",
+      "name": "Crane Dash",
+      "cityId": "midnight_port",
+      "trackId": "mp_crane",
+      "mode": "sprint",
+      "requiredRank": "professional_racer",
+      "laps": 1,
+      "opponents": 4,
+      "difficulty": "elite",
+      "timeLimitSec": 0,
+      "purse": 2500,
+      "reputation": 114,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "mp_tt",
+      "name": "Harbor Clock",
+      "cityId": "midnight_port",
+      "trackId": "mp_pier",
+      "mode": "time_trial",
+      "requiredRank": "elite_racer",
+      "laps": 2,
+      "opponents": 0,
+      "difficulty": "amateur",
+      "timeLimitSec": 0,
+      "purse": 2400,
+      "reputation": 108,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
     }
   ]
 }

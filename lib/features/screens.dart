@@ -211,10 +211,27 @@ class WorldScreen extends ConsumerWidget {
               onTap: !open
                   ? null
                   : () {
-                      final track = catalog.tracks.firstWhere((t) => t.cityId == city.id);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => RaceScreen(mode: 'freedrive', cityId: city.id, trackId: track.id)),
+                      final tracks = catalog.tracks.where((t) => t.cityId == city.id).toList();
+                      showModalBottomSheet<void>(
+                        context: context,
+                        builder: (sheetContext) => ListView(
+                          children: [
+                            ListTile(title: Text('${city.name} maps'), subtitle: const Text('Choose a street layout to free drive')),
+                            ...tracks.map(
+                              (track) => ListTile(
+                                title: Text(track.name),
+                                subtitle: Text(track.kind),
+                                onTap: () {
+                                  Navigator.pop(sheetContext);
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => RaceScreen(mode: 'freedrive', cityId: city.id, trackId: track.id)),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
                       );
                     },
             ),

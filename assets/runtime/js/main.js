@@ -423,7 +423,10 @@ function syncMeshes() {
     mesh.rotation.y = car.yaw;
     mesh.rotation.z = -car.steer * 0.04;
     if (mesh.userData.flame) mesh.userData.flame.visible = !!car.nitro;
-    for (const w of mesh.userData.wheels || []) w.rotation.x += car.speed * 0.08;
+    for (const w of mesh.userData.wheels || []) {
+      const spin = w.userData.spin || w;
+      spin.rotation.x += car.speed * 0.08;
+    }
   }
 }
 
