@@ -125,3 +125,91 @@ export function buildBollard(options = {}) {
   batch.cylinder(glow, 0, 0.72, 0, 0.1, 0.1, 0.08, 8, 0xffd27a);
   return finish(batch);
 }
+
+export function buildHydrant(options = {}) {
+  const env = envOf(options);
+  const batch = new MeshBatch();
+  const metal = getMaterial("metal", env);
+  batch.cylinder(metal, 0, 0, 0, 0.16, 0.14, 0.72, 8, 0xb42318);
+  batch.cylinder(metal, 0, 0.72, 0, 0.18, 0.12, 0.12, 8, 0x8f1d14);
+  batch.box(metal, 0.2, 0.38, 0, 0.16, 0.12, 0.12, 0xb42318);
+  batch.box(metal, -0.2, 0.38, 0, 0.16, 0.12, 0.12, 0xb42318);
+  return finish(batch);
+}
+
+export function buildPlanter(options = {}) {
+  const env = envOf(options);
+  const batch = new MeshBatch();
+  const trim = getMaterial("trim", env);
+  batch.box(trim, 0, 0, 0, 1.3, 0.42, 0.7, 0x6d6258);
+  batch.box(trim, 0, 0.42, 0, 1.15, 0.28, 0.55, 0x3f6b3a);
+  return finish(batch);
+}
+
+export function buildDumpster(options = {}) {
+  const env = envOf(options);
+  const batch = new MeshBatch();
+  const metal = getMaterial("metal", env);
+  batch.box(metal, 0, 0.12, 0, 1.8, 1.15, 1.05, 0x2f5d45);
+  batch.box(metal, 0, 1.27, 0, 1.86, 0.08, 1.1, 0x244a37);
+  batch.cylinder(metal, -0.7, 0, 0.42, 0.1, 0.1, 0.12, 8, 0x1b1e22);
+  batch.cylinder(metal, 0.7, 0, 0.42, 0.1, 0.1, 0.12, 8, 0x1b1e22);
+  return finish(batch);
+}
+
+export function buildBench(options = {}) {
+  const env = envOf(options);
+  const batch = new MeshBatch();
+  const trim = getMaterial("trim", env);
+  batch.box(trim, 0, 0.42, 0, 1.6, 0.08, 0.46, 0x6b4a30);
+  batch.box(trim, 0, 0.5, -0.2, 1.6, 0.42, 0.08, 0x6b4a30);
+  batch.box(trim, -0.68, 0, 0, 0.08, 0.42, 0.4, 0x2c333a);
+  batch.box(trim, 0.68, 0, 0, 0.08, 0.42, 0.4, 0x2c333a);
+  return finish(batch);
+}
+
+export function buildParkedCar(paint = 0xcfd5de, options = {}) {
+  const group = new THREE.Group();
+  const body = new THREE.MeshStandardMaterial({ color: paint, metalness: 0.55, roughness: 0.32 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x1c2833, metalness: 0.7, roughness: 0.12 });
+  const rubber = new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.86 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x20242a, roughness: 0.5 });
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.52, 4.15), body);
+  hull.position.y = 0.52;
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.46, 1.9), glass);
+  cabin.position.set(0, 0.98, -0.15);
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.16, 1.15), body);
+  hood.position.set(0, 0.78, 1.25);
+  group.add(hull, cabin, hood);
+  const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.22, 12);
+  wheelGeo.rotateZ(Math.PI / 2);
+  for (const [x, z] of [
+    [-0.82, 1.25],
+    [0.82, 1.25],
+    [-0.82, -1.25],
+    [0.82, -1.25],
+  ]) {
+    const wheel = new THREE.Mesh(wheelGeo, rubber);
+    wheel.position.set(x, 0.32, z);
+    group.add(wheel);
+  }
+  const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 0.06), new THREE.MeshStandardMaterial({ color: 0xfff2cc, emissive: 0xffe6a0, emissiveIntensity: 0.4 }));
+  lamp.position.set(-0.55, 0.58, 2.08);
+  const lampR = lamp.clone();
+  lampR.position.x = 0.55;
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.06), new THREE.MeshStandardMaterial({ color: 0xff3344, emissive: 0xff2233, emissiveIntensity: 0.35 }));
+  tail.position.set(-0.55, 0.6, -2.08);
+  const tailR = tail.clone();
+  tailR.position.x = 0.55;
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.04), dark);
+  plate.position.set(0, 0.42, -2.1);
+  group.add(lamp, lampR, tail, tailR, plate);
+  group.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+  return group;
+}
+
