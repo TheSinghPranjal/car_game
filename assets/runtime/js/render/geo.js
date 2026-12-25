@@ -243,49 +243,59 @@ export function mergeStatic(groups) {
   return out;
 }
 
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _s = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
+
 /**
- * Extrudes a cross-section along a road-relative path.
- * path: [{x, z, nx, nz, u}] with (nx, nz) pointing away from the road.
- * profile: [[offset, y], ...] ordered from the road side, over the top, outward.
- * drape samples the ground under every profile point instead of only the first.
+ * Places many copies of a few parts. A part is a list of {geometry, material}
+ * (what `partsOf` returns); each becomes one InstancedMesh, so thousands of
+ * modules cost only as many draw calls as there are distinct parts.
  */
-export function buildStrip(path, side, profile, material, heightAt, { color = WHITE, uvLength = 4, drape = false } = {}) {
-  const col = hex(color);
-  const position = [];
-  const uv = [];
-  const colors = [];
-  const index = [];
-  let run = 0;
-  for (let k = 0; k < profile.length - 1; k++) {
-    const [o0, y0] = profile[k];
-    const [o1, y1] = profile[k + 1];
-    const width = Math.hypot(o1 - o0, y1 - y0);
-    const start = position.length / 3;
-    for (let i = 0; i < path.length; i++) {
-      const p = path[i];
-      const anchor = drape ? null : heightAt(p.x + p.nx * profile[0][0], p.z + p.nz * profile[0][0]);
-      for (const [o, y, v] of [[o0, y0, run], [o1, y1, run + width]]) {
-        const x = p.x + p.nx * o;
-        const z = p.z + p.nz * o;
-        position.push(x, (anchor ?? heightAt(x, z)) + y, z);
-        uv.push(p.u / uvLength, v / uvLength);
-        colors.push(col.r, col.g, col.b);
-      }
-      if (i < path.length - 1 && !p.breakAfter) {
-        const a = start + i * 2;
-        if (side > 0) index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-        else index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+export class Instancer {
+  constructor() {
+    this.items = new Map();
+    this.count = 0;
+  }
+
+  add(parts, x, y, z, yaw = 0, sx = 1, sy = 1, sz = 1, color = null) {
+    let bucket = this.items.get(parts);
+    if (!bucket) {
+      bucket = { matrices: [], colors: [] };
+      this.items.set(parts, bucket);
+    }
+    _m.compose(_p.set(x, y, z), _q.setFromAxisAngle(_up, yaw), _s.set(sx, sy, sz));
+    for (let i = 0; i < 16; i++) bucket.matrices.push(_m.elements[i]);
+    const c = color === null ? WHITE : hex(color);
+    bucket.colors.push(c.r, c.g, c.b);
+    this.count += 1;
+  }
+
+  build() {
+    const group = new THREE.Group();
+    for (const [parts, bucket] of this.items) {
+      const matrices = new Float32Array(bucket.matrices);
+      const colors = new Float32Array(bucket.colors);
+      for (const part of parts) {
+        const mesh = new THREE.InstancedMesh(part.geometry, part.material, 0);
+        mesh.count = colors.length / 3;
+        mesh.instanceMatrix = new THREE.InstancedBufferAttribute(matrices, 16);
+        mesh.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
+        mesh.castShadow = part.castShadow !== false && !part.material.userData.noShadow;
+        mesh.receiveShadow = true;
+        mesh.userData.sharedGeometry = true;
+        mesh.computeBoundingSphere();
+        group.add(mesh);
       }
     }
-    run += width;
+    return group;
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
-  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.receiveShadow = true;
-  return mesh;
+}
+
+/** Runs `draw(batch)` once and returns its geometry as reusable parts. */
+export function partsOf(draw, { castShadow = true } = {}) {
+  const batch = new MeshBatch();
+  draw(batch);
+  return batch.build().children.map((m) => ({ geometry: m.geometry, material: m.material, castShadow }));
 }

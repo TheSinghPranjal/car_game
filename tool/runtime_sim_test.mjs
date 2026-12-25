@@ -238,3 +238,20 @@ test("AI can follow the rebuilt Harbor Loop", () => {
   assert.ok(c.distance < 16, `AI drifted off Harbor Loop: ${c.distance}`);
   assert.ok(car.distance > 80, "AI should progress around the city circuit");
 });
+
+test("the handbrake starts a slide that throttle and steering hold", () => {
+  for (const def of cars.cars) {
+    const car = createVehicle(def.stats, { x: 0, y: 0, z: 0, yaw: 0 });
+    car.speed = car.vz = 20;
+    let sliding = 0;
+    let t = 0;
+    for (; t < 1.8; t += 1 / 60) {
+      stepVehicle(car, { throttle: 1, steer: 0.8, handbrake: t < 0.3 ? 1 : 0 }, 1 / 60, { surface: "asphalt", preset: "balanced" });
+      if (car.drifting) sliding += 1 / 60;
+    }
+    assert.ok(sliding > 1, `${def.id} slid for only ${sliding.toFixed(2)} s`);
+    assert.ok(car.slip < 0.9, `${def.id} spun`);
+    for (; t < 3; t += 1 / 60) stepVehicle(car, { throttle: 1, steer: 0 }, 1 / 60, { surface: "asphalt", preset: "balanced" });
+    assert.ok(!car.drifting, `${def.id} did not recover`);
+  }
+});

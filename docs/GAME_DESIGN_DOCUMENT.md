@@ -57,7 +57,7 @@ Grid starts, 3-2-1, readable HUD, rivals with names, finish order that matters. 
 
 ## Meta systems
 
-- Garage showroom with orbit camera (runtime preview).
+- Garage with a live 3D showroom.
 - 7 upgrade lines × 5 levels.
 - Visual customization: paint, wheels, aero, lights, plates, neon.
 - Championships per region plus Elite City Cup.

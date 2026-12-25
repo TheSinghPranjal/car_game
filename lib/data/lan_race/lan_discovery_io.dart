@@ -18,14 +18,23 @@ class LanDiscovery {
   final _ctrl = StreamController<DiscoveredHost>.broadcast();
   Stream<DiscoveredHost> get hosts => _ctrl.stream;
 
-  Future<void> start() async {
-    _socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, LanProtocol.discoveryPort);
+  /// Returns false when the port is taken; joining by IP still works.
+  Future<bool> start() async {
+    try {
+      _socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, LanProtocol.discoveryPort);
+    } on SocketException {
+      return false;
+    }
+    if (_ctrl.isClosed) {
+      _socket!.close();
+      return false;
+    }
     _socket!.listen((event) {
       if (event != RawSocketEvent.read) return;
       final dg = _socket!.receive();
       if (dg == null) return;
-      final parsed = LanProtocol.parseBeacon(utf8.decode(dg.data));
-      if (parsed == null) return;
+      final parsed = LanProtocol.parseBeacon(utf8.decode(dg.data, allowMalformed: true));
+      if (parsed == null || _ctrl.isClosed) return;
       _ctrl.add(
         DiscoveredHost(
           hostName: parsed['hostName']!,
@@ -36,6 +45,7 @@ class LanDiscovery {
         ),
       );
     });
+    return true;
   }
 
   Future<void> stop() async {

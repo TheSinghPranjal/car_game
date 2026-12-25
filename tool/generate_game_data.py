@@ -315,6 +315,7 @@ dump(
 dump(
     "upgrades.json",
     {
+        "levelRanks": ["rookie", "rookie", "street_driver", "amateur_racer", "skilled_racer"],
         "categories": [
             {"id": "engine", "name": "Engine", "maxLevel": 5, "baseCost": 600, "costStep": 450, "effects": {"powerHp": 0.06, "torqueNm": 0.05}},
             {"id": "transmission", "name": "Transmission", "maxLevel": 5, "baseCost": 500, "costStep": 380, "effects": {"shiftTime": -0.08, "finalDrive": 0.015}},
@@ -349,6 +350,13 @@ dump(
         ],
         "neon": ["#000000", "#3DA9FC", "#FF3B4A", "#22D3EE", "#A855F7"],
         "plates": ["RUSH", "LBRC", "NEON", "DUST", "PEAK"],
+        "tints": [
+            {"id": "clear", "name": "Clear"},
+            {"id": "smoke", "name": "Smoke"},
+            {"id": "limo", "name": "Limo Black"},
+            {"id": "ice", "name": "Ice Blue"},
+            {"id": "amber", "name": "Amber"},
+        ],
     },
 )
 

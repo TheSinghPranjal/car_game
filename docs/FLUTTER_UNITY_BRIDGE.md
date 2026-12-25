@@ -37,7 +37,8 @@ Flutter screens never reference Three.js objects, Unity `GameObject`s, or scene 
 | `session.exit` | Tear down, return to Flutter |
 | `session.setCamera` | Chase / hood / cockpit / cinematic |
 | `session.setControls` | Scheme, sensitivity, dead-zone |
-| `session.showroom` | Orbit preview, no race |
+| `session.showroom` | Garage turntable, no race |
+| `session.setLook` | Change the showroom car or its look (`carId`, `customization`) without reloading |
 
 ## Events (runtime → Flutter)
 
@@ -52,12 +53,17 @@ Flutter screens never reference Three.js objects, Unity `GameObject`s, or scene 
 | `session.raceFailed` | DNF / abort |
 | `session.carUnlocked` | Optional runtime flourish; Flutter remains authority |
 | `session.rankUpdated` | Optional; Flutter remains authority |
+| `session.resumed` | Ack resume |
+| `session.quit` | Player chose QUIT RACE; Flutter leaves the screen, no reward |
+| `session.token` | Free-drive token collected (`id`) |
 | `session.saved` | Runtime does not save career; reserved |
 | `session.error` | Recoverable or fatal |
 
 ## Launch payload (minimum)
 
 `sessionId`, `mode` (`race` \| `freedrive` \| `showroom`), `cityId`, `trackId`, `raceId`, `car` (resolved stats after upgrades), `opponents[]`, `weather`, `laps`, `graphicsPreset`, `handlingPreset`, `controls`, `assists`.
+
+Optional: `units` (`kmh` \| `mph`), `hudScale` (0.8–1.3), `cameraDistance` (0.75–1.5).
 
 ## Completion payload (minimum)
 

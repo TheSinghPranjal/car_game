@@ -1,4 +1,11 @@
 {
+  "levelRanks": [
+    "rookie",
+    "rookie",
+    "street_driver",
+    "amateur_racer",
+    "skilled_racer"
+  ],
   "categories": [
     {
       "id": "engine",

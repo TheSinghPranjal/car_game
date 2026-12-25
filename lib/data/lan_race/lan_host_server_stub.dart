@@ -18,6 +18,8 @@ class LanHostServer {
 
   Future<void> broadcastStart() async {}
 
+  void endRace() {}
+
   Future<void> stop() async {
     await _lobbyCtrl.close();
   }

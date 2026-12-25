@@ -66,13 +66,14 @@ export class Spline {
     } else {
       dist = clamp(dist, 0, this.length);
     }
-    let s = this.seg[this.seg.length - 1];
-    for (const seg of this.seg) {
-      if (dist <= seg.start + seg.len) {
-        s = seg;
-        break;
-      }
+    let lo = 0;
+    let hi = this.seg.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (dist <= this.seg[mid].start + this.seg[mid].len) hi = mid;
+      else lo = mid + 1;
     }
+    const s = this.seg[lo];
     const t = (dist - s.start) / s.len;
     const x = lerp(s.a.x, s.b.x, t);
     const y = lerp(s.a.y, s.b.y, t);
@@ -82,31 +83,53 @@ export class Spline {
     return { x, y, z, tx, tz, heading: Math.atan2(tx, tz), dist };
   }
 
-  closest(x, z) {
-    let best = { distSq: Infinity, along: 0, point: this.points[0], heading: 0 };
+  /**
+   * Nearest point on the path. Pass the previous `along` as `hint` to search only
+   * that neighbourhood, so a car never snaps onto a different part of the track.
+   */
+  closest(x, z, hint = null) {
+    if (hint !== null && hint !== undefined && this.length > 240) {
+      const near = this._scan(x, z, hint, 60);
+      if (near && near.distance < 25) return near;
+    }
+    return this._scan(x, z, null, 0);
+  }
+
+  _scan(x, z, hint, window) {
+    let bestSq = Infinity;
+    let best = null;
+    let bestT = 0;
     for (const seg of this.seg) {
+      if (hint !== null) {
+        let gap = Math.abs(seg.start + seg.len * 0.5 - hint);
+        if (this.closed) gap = Math.min(gap, this.length - gap);
+        if (gap > window + seg.len * 0.5) continue;
+      }
       const vx = seg.b.x - seg.a.x;
       const vz = seg.b.z - seg.a.z;
-      const wx = x - seg.a.x;
-      const wz = z - seg.a.z;
-      const t = clamp((wx * vx + wz * vz) / (seg.len * seg.len), 0, 1);
-      const px = seg.a.x + vx * t;
-      const pz = seg.a.z + vz * t;
-      const dx = x - px;
-      const dz = z - pz;
+      const t = clamp(((x - seg.a.x) * vx + (z - seg.a.z) * vz) / (seg.len * seg.len), 0, 1);
+      const dx = x - seg.a.x - vx * t;
+      const dz = z - seg.a.z - vz * t;
       const d2 = dx * dx + dz * dz;
-      if (d2 < best.distSq) {
-        best = {
-          distSq: d2,
-          along: seg.start + seg.len * t,
-          point: { x: px, y: lerp(seg.a.y, seg.b.y, t), z: pz },
-          heading: Math.atan2(vx, vz),
-          lateral: (dx * vz - dz * vx) / seg.len,
-        };
+      if (d2 < bestSq) {
+        bestSq = d2;
+        best = seg;
+        bestT = t;
       }
     }
-    best.distance = Math.sqrt(best.distSq);
-    return best;
+    if (!best) return null;
+    const vx = best.b.x - best.a.x;
+    const vz = best.b.z - best.a.z;
+    const px = best.a.x + vx * bestT;
+    const pz = best.a.z + vz * bestT;
+    return {
+      distSq: bestSq,
+      distance: Math.sqrt(bestSq),
+      along: best.start + best.len * bestT,
+      point: { x: px, y: lerp(best.a.y, best.b.y, bestT), z: pz },
+      heading: Math.atan2(vx, vz),
+      lateral: ((x - px) * vz - (z - pz) * vx) / best.len,
+    };
   }
 
   curvature(along, look = 12) {
@@ -116,16 +139,35 @@ export class Spline {
   }
 }
 
+export function smoothstep(a, b, v) {
+  const t = clamp((v - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+/** Lake basins: terrain eases down to `bed`, and the water or ice sheet sits at `level`. */
+export const LAKES = {
+  hills: { x: -20, z: 10, radius: 48, bed: 0.8, level: 2.2, size: 90 },
+  frost: { x: 0, z: 0, radius: 55, bed: 5.2, level: 6.5, size: 110 },
+};
+
 export function heightAt(kind, x, z) {
+  const h = landHeight(kind, x, z);
+  const lake = LAKES[kind];
+  if (!lake) return h;
+  const d = Math.hypot(x - lake.x, z - lake.z);
+  return lerp(lake.bed, h, smoothstep(lake.radius * 0.55, lake.radius + 6, d));
+}
+
+function landHeight(kind, x, z) {
   switch (kind) {
     case "neon":
       return 0.4 + Math.sin(x * 0.01) * 0.25 + (z < -150 ? -1.8 : 0);
     case "dust":
       return 2 + Math.sin(x * 0.02) * 3 + Math.cos(z * 0.018) * 2.4 + mesa(x, z);
     case "hills":
-      return 4 + Math.sin(x * 0.015) * 6 + Math.cos(z * 0.013) * 5 + Math.sin((x + z) * 0.03) * 1.5 - lake(x + 20, z - 10) * 2.4;
+      return 4 + Math.sin(x * 0.015) * 6 + Math.cos(z * 0.013) * 5 + Math.sin((x + z) * 0.03) * 1.5;
     case "frost":
-      return 3 + Math.abs(Math.sin(x * 0.012)) * 8 + Math.abs(Math.cos(z * 0.011)) * 6 - lake(x, z) * 3.2;
+      return 3 + Math.abs(Math.sin(x * 0.012)) * 8 + Math.abs(Math.cos(z * 0.011)) * 6;
     case "industrial":
       return 0.3 + (Math.abs(z) < 18 ? -0.8 : 0) + (z < -145 ? -1.1 : 0);
     case "quarter":
@@ -142,11 +184,6 @@ export function heightAt(kind, x, z) {
 function mesa(x, z) {
   const d = Math.hypot(x - 80, z + 40);
   return d < 70 ? (70 - d) * 0.08 : 0;
-}
-
-function lake(x, z) {
-  const d = Math.hypot(x, z);
-  return d < 55 ? 1 : 0;
 }
 
 function ridge(x, z) {

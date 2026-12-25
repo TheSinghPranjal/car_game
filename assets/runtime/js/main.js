@@ -1,44 +1,41 @@
 import * as THREE from "three";
-import { mulberry32, hashString, wrapAngle } from "./math.js";
-import { applyUpgrades, createVehicle, stepVehicle, collideCars, collideBarrier } from "./physics.js";
+import { mulberry32, hashString, wrapAngle, clamp } from "./math.js";
+import { applyUpgrades, createVehicle, stepVehicle, collideCars, collideBarrier, collideBox } from "./physics.js";
 import { createAiState, driveAi, recoverIfStuck } from "./ai.js";
 import {
-  createRace,
-  startLoading,
-  markLoaded,
-  startCountdown,
-  pauseRace,
-  resumeRace,
-  failRace,
-  finishRace,
-  toResults,
-  emitResult,
-  stepCountdown,
-  medalFor,
+  createRace, startLoading, markLoaded, startCountdown, pauseRace, resumeRace, failRace, finishRace, toResults, emitResult, stepCountdown,
+  medalFor, medalTimes, soloPosition, gridPose, gateDistance, createProgress, trackProgress, lapOf, placeOf,
 } from "./race.js";
-import { World, gridPose } from "./world.js";
-import { buildCarMesh } from "./meshes.js";
+import { World } from "./world.js";
+import { buildCarMesh } from "./render/vehicles.js";
 import { RaceCamera } from "./camera.js";
 import { InputState } from "./input.js";
 import { GameAudio } from "./audio.js";
 import { ParticlePool } from "./particles.js";
-import { createPost, resizePost } from "./render/post.js";
+import { createPost, disposePost } from "./render/post.js";
 import { AtmosphereFx } from "./render/weather_fx.js";
+import { TrafficView, CrowdView } from "./render/movers.js";
+import { Traffic } from "./traffic.js";
+import { Crowd, crowdZones } from "./crowd.js";
+import { Studio } from "./render/studio.js";
+import { HudMap } from "./hud_map.js";
 import { LanLink } from "./lan.js";
 
 const CONTRACT = 1;
+const SOLO_MODES = ["time_trial", "drift", "checkpoint"];
+const $ = (id) => document.getElementById(id);
 
-const canvas = document.getElementById("view");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+const canvas = $("view");
+const artMode = new URLSearchParams(location.search).has("art");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: artMode, preserveDrawingBuffer: artMode, powerPreference: "high-performance" });
+const MAX_RATIO = Math.min(window.devicePixelRatio || 1, 1.5);
+let pixelRatio = MAX_RATIO;
+renderer.info.autoReset = false;
+renderer.setPixelRatio(pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 600);
+const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.25, 600);
 const raceCam = new RaceCamera(camera);
 const input = new InputState();
 const audio = new GameAudio();
@@ -50,23 +47,37 @@ let race = null;
 let cars = [];
 let meshes = [];
 let aiStates = [];
+let traffic = null;
+let trafficView = null;
+let crowd = null;
+let crowdView = null;
+let crowdActive = [];
+let headlight = null;
+let autopilot = null;
+/** Drives the player's car on after the flag. */
+let coolDown = null;
 let mode = "idle";
-let showroomT = 0;
 let last = performance.now();
 let acc = 0;
 let telemetryAt = 0;
 let pauseLatch = false;
 let rng = mulberry32(1);
 let launchPayload = null;
+let launchId = 0;
+let ready = false;
+let studio = null;
+let hudMap = null;
+let units = "kmh";
 let composer = null;
 let atmosphere = null;
-let lan = null;
+let teleported = true;
+let frameAvg = 1 / 60;
+let slowFor = 0;
 
 function emit(type, payload = {}) {
   const msg = { v: CONTRACT, type, id: `${Date.now()}-${Math.random()}`, payload };
-  const raw = JSON.stringify(msg);
   try {
-    if (window.StreetRushBridge?.postMessage) window.StreetRushBridge.postMessage(raw);
+    window.StreetRushBridge?.postMessage(JSON.stringify(msg));
   } catch (_) {}
   try {
     if (window.parent && window.parent !== window) window.parent.postMessage(msg, "*");
@@ -74,16 +85,21 @@ function emit(type, payload = {}) {
   window.dispatchEvent(new CustomEvent("streetrush", { detail: msg }));
 }
 
-async function loadCatalog() {
-  if (catalog) return catalog;
-  const names = ["cars", "cities", "tracks", "races", "rivals", "upgrades", "customization", "handling"];
-  const data = {};
-  for (const n of names) {
-    const res = await fetch(`./data/${n}.json`);
-    data[n] = await res.json();
-  }
-  catalog = data;
-  return catalog;
+let catalogLoad = null;
+function loadCatalog() {
+  catalogLoad ??= (async () => {
+    const names = ["cars", "cities", "tracks", "races", "rivals", "upgrades", "customization", "ranks"];
+    const entries = await Promise.all(
+      names.map(async (n) => {
+        const res = await fetch(`./data/${n}.json`);
+        if (!res.ok) throw new Error(`${n}.json: HTTP ${res.status}`);
+        return [n, await res.json()];
+      }),
+    );
+    catalog = Object.fromEntries(entries);
+    return catalog;
+  })();
+  return catalogLoad;
 }
 
 function byId(list, id) {
@@ -92,239 +108,387 @@ function byId(list, id) {
 
 function resolveCar(payload) {
   const def = byId(catalog.cars.cars, payload.carId) || catalog.cars.cars[0];
-  const stats = applyUpgrades(
-    def.stats,
-    payload.upgrades || {},
-    catalog.upgrades,
-    payload.customization || {},
-    catalog.customization,
-  );
+  const stats = applyUpgrades(def.stats, payload.upgrades || {}, catalog.upgrades, payload.customization || {}, catalog.customization);
   return { def, stats };
 }
 
+/** Rivals drive cars the event's rank allows, closest in power-to-weight to the player's. */
+function pickOpponents(raceDef, playerStats) {
+  const ranks = catalog.ranks.ranks.map((r) => r.id);
+  const limit = ranks.indexOf(raceDef.requiredRank) + 1;
+  const power = (s) => s.powerHp / s.massKg;
+  return catalog.cars.cars
+    .filter((c) => ranks.indexOf(c.requiredRank) <= limit)
+    .map((c) => ({ c, gap: Math.abs(Math.log(power(c.stats) / power(playerStats))) }))
+    .sort((a, b) => a.gap - b.gap)
+    .map((x) => x.c);
+}
+
 function clearWorld() {
-  while (scene.children.length) scene.remove(scene.children[0]);
+  LanLink.disconnect();
+  world?.dispose();
+  disposePost(composer);
+  composer = null;
+  scene.clear();
+  studio = null;
   meshes = [];
   cars = [];
   aiStates = [];
   world = null;
+  traffic = trafficView = crowd = crowdView = null;
+  race = null;
 }
 
 async function launch(payload) {
+  const id = ++launchId;
+  ready = false;
+  // The garage shows its own picture until the first frame, so only races need the text.
+  $("loading").style.display = payload.mode === "showroom" ? "none" : "flex";
+  $("pausePanel").style.display = "none";
+  try {
+    await loadCatalog();
+    // Let the loading screen paint before the blocking build.
+    await new Promise((r) => setTimeout(r, 30));
+    // A newer launch arrived while this one was waiting; only the latest may build a world.
+    if (id !== launchId) return;
+    build(payload);
+    // Compile every shader behind the loading screen so the countdown never stalls.
+    if (studio) {
+      last = performance.now();
+      ready = true;
+      // Two frames: one to draw the car, one for it to reach the screen.
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      if (id === launchId) emit("session.loaded", { mode });
+      return;
+    }
+    renderer.setRenderTarget(composer ? composer.passes[0].target : null);
+    const compiled = renderer.compileAsync(scene, camera);
+    renderer.setRenderTarget(null);
+    await compiled;
+    if (id !== launchId) return;
+    drawFrame(0);
+    last = performance.now();
+    ready = true;
+    emit("session.loaded", { sessionId: launchPayload.sessionId, mode });
+  } catch (err) {
+    console.error(err);
+    emit("session.error", { reason: "launch_failed", detail: String(err?.message || err) });
+  } finally {
+    if (id === launchId) $("loading").style.display = "none";
+  }
+}
+
+function build(payload) {
   launchPayload = payload;
-  await loadCatalog();
   clearWorld();
   mode = payload.mode || "race";
   rng = mulberry32(hashString(payload.sessionId || "local"));
   audio.setVolumes(payload.masterVolume ?? 0.7, payload.musicVolume ?? 0.35);
-  input.scheme = payload.controls?.scheme || "buttons";
-  input.sensitivity = payload.controls?.sensitivity ?? 1;
-  input.deadZone = payload.controls?.deadZone ?? 0.08;
-  applyControlLayout(payload.controls || {});
+  audio.setPaused(false);
+  const controls = payload.controls || {};
+  input.release();
+  input.scheme = controls.scheme || "buttons";
+  input.sensitivity = controls.sensitivity ?? 1;
+  input.deadZone = controls.deadZone ?? 0.08;
+  applyControlLayout(controls, payload.transmission);
   raceCam.setMode(payload.camera || "chase");
-  applyControlLayout(payload.controls || { scheme: input.scheme });
 
+  const graphics = payload.graphicsPreset || "high";
   const city = byId(catalog.cities.cities, payload.cityId) || catalog.cities.cities[0];
   const track = byId(catalog.tracks.tracks, payload.trackId) || catalog.tracks.tracks.find((t) => t.cityId === city.id);
   const raceDef = payload.raceId ? byId(catalog.races.races, payload.raceId) : null;
+  const free = mode === "freedrive";
 
-  world = new World(scene, city, track, payload.graphicsPreset || "high", renderer, payload.timeOfDay || "day");
-  particles = new ParticlePool(scene, world.preset.particles);
-  atmosphere = new AtmosphereFx(scene, Math.max(40, world.preset.particles), payload.timeOfDay || "day");
-  composer = createPost(renderer, scene, camera, payload.graphicsPreset || "high", world.lighting.time.lantern);
-  world.updateStreaming(0, 0);
-  lan = payload.lan || null;
-  if (lan?.url) LanLink.connect(lan);
-
-  const playerResolved = resolveCar(payload);
+  const player = resolveCar(payload);
+  units = payload.units === "mph" ? "mph" : "kmh";
+  $("hud").style.setProperty("--hud", String(clamp(Number(payload.hudScale) || 1, 0.8, 1.3)));
+  raceCam.distance = clamp(Number(payload.cameraDistance) || 1, 0.75, 1.5);
+  document.body.dataset.mode = mode;
+  if (mode === "showroom") {
+    $("hud").style.display = "none";
+    studio = new Studio(renderer);
+    studio.setCar(player.def, { ...payload.customization, paint: payload.customization?.paint || player.def.paints[0] });
+    return;
+  }
   const opponents = [];
+  let slot = 0;
   if (mode === "lan") {
-    for (const peer of payload.lan?.peers || []) {
-      if (peer.id === payload.lan.playerId) continue;
+    // Everyone receives the same peer list, so its order is the grid order on every phone.
+    (payload.lan?.peers || []).forEach((peer, i) => {
+      if (peer.id === payload.lan.playerId) {
+        slot = i;
+        return;
+      }
       const def = byId(catalog.cars.cars, peer.carId) || catalog.cars.cars[0];
+      opponents.push({ def, stats: def.stats, name: peer.name || "Friend", remote: true, peerId: peer.id, slot: i });
+    });
+  } else if (mode === "race" && raceDef && !SOLO_MODES.includes(raceDef.mode)) {
+    const rival = raceDef.rivalId ? byId(catalog.rivals.rivals, raceDef.rivalId) : null;
+    const pool = pickOpponents(raceDef, player.stats);
+    for (let i = 0; i < (raceDef.opponents || 0); i++) {
+      const def = (rival && byId(catalog.cars.cars, rival.carId)) || pool[i % Math.min(pool.length, 4)];
       opponents.push({
         def,
-        stats: applyUpgrades(def.stats, {}, catalog.upgrades, { paint: def.paints[0] }, catalog.customization),
-        personality: "balanced",
-        difficulty: "pro",
-        name: peer.name || "Friend",
-        remote: true,
-        peerId: peer.id,
-      });
-    }
-  } else if (mode === "race" && raceDef && raceDef.mode !== "time_trial" && raceDef.mode !== "drift" && raceDef.mode !== "checkpoint") {
-    const count = raceDef.opponents || 0;
-    for (let i = 0; i < count; i++) {
-      const rival = raceDef.rivalId ? byId(catalog.rivals.rivals, raceDef.rivalId) : null;
-      const carId = rival?.carId || catalog.cars.cars[(i + 3) % catalog.cars.cars.length].id;
-      const def = byId(catalog.cars.cars, carId);
-      opponents.push({
-        def,
-        stats: applyUpgrades(def.stats, {}, catalog.upgrades, { paint: def.paints[i % def.paints.length] }, catalog.customization),
+        stats: applyUpgrades(def.stats, {}, catalog.upgrades, {}, catalog.customization),
         personality: rival?.personality || ["aggressive", "defensive", "technical", "balanced", "beginner"][i % 5],
         difficulty: rival?.difficulty || raceDef.difficulty,
         name: rival?.name || `Racer ${i + 2}`,
       });
     }
+    // Career races start from the back row, so there is somebody to overtake.
+    slot = opponents.length;
+    opponents.forEach((op, i) => (op.slot = i));
   }
 
-  const total = 1 + opponents.length;
-  const playerPose = gridPose(world.spline, 0, total);
-  const player = createVehicle(playerResolved.stats, playerPose);
-  player.name = "Player";
-  player.isPlayer = true;
-  cars.push(player);
-  const pMesh = buildCarMesh(playerResolved.def, payload.customization || { paint: playerResolved.def.paints[0] });
-  scene.add(pMesh);
-  meshes.push(pMesh);
+  world = new World(scene, {
+    city, track, graphics, renderer,
+    timeOfDay: payload.timeOfDay || "day",
+    cycle: payload.dayNightCycle !== false,
+    laps: raceDef?.laps || 1,
+    carCount: 1 + opponents.length,
+    open: free,
+  });
+  particles = new ParticlePool(scene, world.preset.particles);
+  atmosphere = new AtmosphereFx(scene, Math.max(40, world.preset.particles), payload.timeOfDay || "day");
 
-  opponents.forEach((op, i) => {
-    const pose = gridPose(world.spline, i + 1, total);
-    const car = createVehicle(op.stats, pose);
-    car.name = op.name;
-    car.remote = !!op.remote;
-    car.peerId = op.peerId;
+  const spawn = (stats, def, look, index, extra) => {
+    const pose = gridPose(world.spline, world.course, index);
+    const car = Object.assign(createVehicle(stats, pose), extra);
+    car.along = pose.along;
+    car.progress = createProgress(pose.along, world.course);
+    car.groundAt = (x, z) => world.groundAt(x, z, car.along);
+    car.y = world.groundAt(car.x, car.z);
     cars.push(car);
-    aiStates.push(createAiState({ difficulty: op.difficulty, personality: op.personality, seed: i + 2 }));
-    const mesh = buildCarMesh(op.def, { paint: op.def.paints[i % op.def.paints.length] });
+    const mesh = buildCarMesh(def, look);
     scene.add(mesh);
     meshes.push(mesh);
+    return car;
+  };
+  const look = { ...(payload.customization || {}) };
+  if (!look.paint) look.paint = player.def.paints[0];
+  spawn(player.stats, player.def, look, slot, { name: "Player", isPlayer: true });
+  opponents.forEach((op, i) => {
+    spawn(op.stats, op.def, { paint: op.def.paints[(i + 1) % op.def.paints.length] }, op.slot, { name: op.name, remote: !!op.remote, peerId: op.peerId });
+    aiStates.push(createAiState({ difficulty: op.difficulty, personality: op.personality, seed: i + 2 }));
   });
 
-  if (mode === "showroom") {
-    race = null;
-    document.getElementById("hud").style.display = "none";
-    emit("session.loaded", { mode });
-    return;
+  coolDown = createAiState({ difficulty: "amateur", personality: "balanced" });
+  autopilot = payload.autopilot ? createAiState({ difficulty: "expert", personality: "balanced" }) : null;
+  headlight = new THREE.SpotLight(0xfff0d8, 0, 60, 0.5, 0.6, 1.2);
+  scene.add(headlight, headlight.target);
+
+  {
+    const starters = ["city_hatch", "street_mini", "urban_sprint"].map((c) => byId(catalog.cars.cars, c)).filter(Boolean);
+    traffic = new Traffic(world.lanes, world.preset.traffic, mulberry32(hashString(`${track.id}:traffic`)));
+    trafficView = new TrafficView(scene, traffic, starters);
+    const band = [world.half + 2.7, world.half + 5.6];
+    crowd = new Crowd(world.spline, crowdZones(world.spline, world.course), world.preset.crowd, band, mulberry32(hashString(`${track.id}:crowd`)));
+    crowdView = new CrowdView(scene, crowd);
+  }
+  if (free && city.id === "neon_bay") {
+    const have = new Set(payload.collected || []);
+    world.addTokens([0, 1, 2].map((i) => ({ id: `${city.id}_token_${i + 1}`, slot: i })).filter((t) => !have.has(t.id)));
   }
 
-  document.getElementById("hud").style.display = "block";
+  if (mode === "lan" && payload.lan?.url) LanLink.connect(payload.lan);
+  composer = createPost(renderer, scene, camera, graphics, { motionBlur: payload.motionBlur !== false });
+  world.updateStreaming(cars[0].x, cars[0].z, Infinity);
+  raceCam.snap(cars[0]);
+  teleported = true;
+  acc = 0;
+  slowFor = 0;
+  hudMap = new HudMap($("map"), world.spline);
+  $("hud").style.display = "block";
+  $("controls").style.display = "block";
+  $("countdown").style.display = "none";
+  $("msg").textContent = "";
+  $("lap").style.display = free ? "none" : "block";
+  $("place").style.display = free || SOLO_MODES.includes(raceDef?.mode) ? "none" : "block";
   race = createRace({
     sessionId: payload.sessionId || `local-${Date.now()}`,
-    mode: raceDef?.mode || (mode === "freedrive" ? "freedrive" : "sprint"),
-    laps: raceDef?.laps || 1,
+    mode: raceDef?.mode || (free ? "freedrive" : "sprint"),
+    laps: world.course.laps,
+    distance: world.course.distance,
     medals: raceDef?.medals || {},
     timeLimitSec: raceDef?.timeLimitSec || 0,
     raceId: raceDef?.id || null,
-    closed: track.spline.closed,
   });
+  if (race.config.mode === "checkpoint" && race.config.timeLimitSec) {
+    // Part of the limit is on the clock at the start; each gate adds the rest.
+    const gates = world.course.gateCount;
+    const opening = Math.max(0.4, 1.6 / gates);
+    race.deadline = race.config.timeLimitSec * opening;
+    race.gateBonus = (race.config.timeLimitSec * (1 - opening)) / Math.max(1, gates - 1);
+  }
   startLoading(race);
   markLoaded(race);
-  if (mode === "freedrive") {
-    startCountdown(race);
-    race.countdown = 0.01;
-  } else {
-    startCountdown(race);
+  startCountdown(race);
+  if (free) race.countdown = 0.01;
+}
+
+function placeOfCar(car) {
+  return placeOf(car.progress, cars.map((c) => c.progress));
+}
+
+function setPaused(paused) {
+  if (!race) return;
+  const changed = paused ? pauseRace(race) : resumeRace(race);
+  if (!changed) return;
+  input.release();
+  audio.setPaused(paused);
+  $("pausePanel").style.display = paused ? "flex" : "none";
+  emit(paused ? "session.paused" : "session.resumed", {});
+}
+
+function restart() {
+  if (launchPayload) launch({ ...launchPayload, sessionId: `${String(launchPayload.sessionId).split("-r")[0]}-r${Date.now()}` });
+}
+
+/**
+ * Drift points build in a chain. Holding the slide raises the multiplier, straightening up
+ * banks the chain, and touching a wall or car throws it away.
+ */
+function stepDrift(player, dt) {
+  const d = (race.drift ??= { points: 0, held: 0, grace: 0, hits: player.collisions });
+  if (player.collisions > d.hits) {
+    d.hits = player.collisions;
+    if (d.points > 50 && race.config.mode === "drift") race.notice = { text: "COMBO LOST", until: race.time + 1.2 };
+    d.points = d.held = d.grace = 0;
+    return;
   }
-  emit("session.loaded", { sessionId: race.sessionId, mode });
+  if (player.drifting && Math.abs(player.speed) > 5) {
+    d.held += dt;
+    d.grace = 0.8;
+    d.points += player.slip * Math.abs(player.speed) * dt * 18;
+  } else if (d.points > 0) {
+    d.grace -= dt;
+    if (d.grace <= 0) bankDrift();
+  }
 }
 
-function placeOf(car) {
-  const ranked = [...cars].sort((a, b) => progressOf(b) - progressOf(a));
-  return ranked.indexOf(car) + 1;
+const driftCombo = () => Math.min(4, 1 + Math.floor((race.drift?.held || 0) / 1.5) * 0.5);
+
+function bankDrift() {
+  const d = race.drift;
+  if (!d) return;
+  race.driftScore += d.points * driftCombo();
+  d.points = d.held = 0;
 }
 
-function progressOf(car) {
-  const c = world.spline.closest(car.x, car.z);
-  const laps = car.lap || 1;
-  return (laps - 1) * world.spline.length + c.along;
+function eliminateLast() {
+  let worst = 0;
+  for (let i = 1; i < cars.length; i++) if (cars[i].progress.total < cars[worst].progress.total) worst = i;
+  if (worst === 0) {
+    failRace(race, "eliminated");
+    complete(false);
+    return;
+  }
+  scene.remove(meshes[worst]);
+  cars.splice(worst, 1);
+  meshes.splice(worst, 1);
+  aiStates.splice(worst - 1, 1);
+  race.notice = { text: "LAST PLACE ELIMINATED", until: race.time + 2 };
+  if (cars.length === 1) complete(true);
 }
 
 function updateRaceLogic(dt) {
   if (!race) return;
+  const banner = $("countdown");
   if (race.state === "Countdown") {
+    const before = Math.ceil(race.countdown);
     const go = stepCountdown(race, dt);
-    const el = document.getElementById("countdown");
-    el.style.display = "flex";
-    el.textContent = race.countdown > 0.2 ? String(Math.ceil(race.countdown)) : "GO";
+    banner.style.display = "flex";
+    banner.textContent = race.countdown > 0.2 ? String(Math.ceil(race.countdown)) : "GO";
     if (go) {
-      el.style.display = "none";
+      banner.style.display = "none";
       audio.blip(880, 0.2);
       emit("session.started", { sessionId: race.sessionId });
-    } else if (Math.ceil(race.countdown + dt) !== Math.ceil(race.countdown)) {
+    } else if (Math.ceil(race.countdown) !== before) {
       audio.blip(440, 0.1);
     }
     return;
   }
-  document.getElementById("countdown").style.display = "none";
+  banner.style.display = "none";
   if (race.state !== "Racing") return;
   race.time += dt;
+  const { course } = world;
   const player = cars[0];
-  const closest = world.spline.closest(player.x, player.z);
-  player.lap = player.lap || 1;
-  player.along = closest.along;
-  if (player.drifting) race.driftScore += player.slip * Math.abs(player.speed) * dt * 18;
 
-  const gates = world.gates;
-  if (gates.length) {
-    const g = gates[race.nextGate % gates.length];
-    if (Math.hypot(player.x - g.x, player.z - g.z) < 10) {
-      race.nextGate += 1;
-      audio.blip(720, 0.08);
-      if (world.spline.closed && race.nextGate % gates.length === 0) player.lap += 1;
-    }
+  for (const car of cars) {
+    const p = car.progress;
+    const total = trackProgress(p, car.along, course);
+    if (p.finishTime === null && total >= course.distance && race.config.mode !== "freedrive") p.finishTime = race.time;
   }
+  stepDrift(player, dt);
 
-  const headingErr = Math.abs(wrapAngle(closest.heading - player.yaw));
-  document.getElementById("msg").textContent = headingErr > 2.2 && player.speed > 6 ? "WRONG WAY" : "";
+  const err = Math.abs(wrapAngle(player.trackHeading - player.yaw));
+  let note = race.notice && race.time < race.notice.until ? race.notice.text : "";
+  if (err > 2.2 && player.speed > 6 && race.config.mode !== "freedrive") note = "WRONG WAY";
+  $("msg").textContent = note;
 
-  if (race.config.mode === "freedrive") return;
-
-  if (race.config.mode === "drift") {
-    if (race.time > 45 || (player.lap > race.config.laps && race.nextGate >= gates.length)) {
-      complete(true);
+  if (race.config.mode === "freedrive") {
+    for (const t of world.tokens) {
+      if (!t.mesh.visible || Math.hypot(player.x - t.x, player.z - t.z) > 3) continue;
+      t.mesh.visible = false;
+      audio.blip(1180, 0.25);
+      race.notice = { text: "TOKEN COLLECTED", until: race.time + 2 };
+      emit("session.token", { id: t.id });
     }
     return;
   }
-  if (race.config.mode === "checkpoint") {
-    if (race.nextGate >= gates.length) complete(true);
-    else if (race.config.timeLimitSec && race.time > race.config.timeLimitSec) {
-      failRace(race, "timeout");
-      complete(false);
+
+  const lap = lapOf(player.progress, course);
+  if (lap > race.lap) {
+    const split = race.time - (race.lapStart || 0);
+    race.bestLap = Math.min(race.bestLap ?? Infinity, split);
+    race.lapStart = race.time;
+    race.lap = lap;
+    race.notice = { text: lap === course.laps ? "FINAL LAP" : `LAP ${lap}`, until: race.time + 2 };
+  }
+  while (race.nextGate < course.gateCount && player.progress.total >= gateDistance(course, race.nextGate)) {
+    race.nextGate += 1;
+    audio.blip(720, 0.08);
+    if (race.deadline && race.nextGate < course.gateCount) {
+      race.deadline += race.gateBonus;
+      race.notice = { text: `+${race.gateBonus.toFixed(1)}s`, until: race.time + 1.2 };
     }
+  }
+
+  if (race.config.mode === "checkpoint" && race.deadline && race.time > race.deadline) {
+    failRace(race, "timeout");
+    complete(false);
+    return;
+  }
+  if (race.config.mode === "drift" && race.time > 60) {
+    complete(true);
     return;
   }
   if (race.config.mode === "elimination") {
     race.eliminationTimer -= dt;
-    if (race.eliminationTimer <= 0 && cars.length > 1) {
+    if (race.eliminationTimer <= 0) {
       race.eliminationTimer = 20;
-      let worst = 1;
-      let worstP = Infinity;
-      for (let i = 1; i < cars.length; i++) {
-        const p = progressOf(cars[i]);
-        if (p < worstP) {
-          worstP = p;
-          worst = i;
-        }
-      }
-      if (progressOf(player) <= worstP) {
-        failRace(race, "eliminated");
-        complete(false);
-        return;
-      }
-      scene.remove(meshes[worst]);
-      cars.splice(worst, 1);
-      meshes.splice(worst, 1);
-      aiStates.splice(worst - 1, 1);
+      eliminateLast();
+      if (race.state !== "Racing") return;
     }
   }
-
-  const finishedLaps = world.spline.closed ? player.lap > race.config.laps : closest.along > world.spline.length - 6;
-  if (finishedLaps && race.nextGate >= Math.min(2, gates.length)) complete(true);
+  if (player.progress.finishTime !== null) complete(true);
 }
 
 function complete(finished) {
   if (!race || race.emitted) return;
+  if (finished) bankDrift();
   if (finished) finishRace(race);
   else if (race.state !== "Failed") failRace(race, race.failReason || "dnf");
   toResults(race);
   const player = cars[0];
   const result = {
     raceId: race.config.raceId,
+    mode: race.config.mode,
     finished,
-    position: finished ? placeOf(player) : cars.length,
+    reason: race.failReason,
+    position: finished ? placeOfCar(player) : cars.length,
     timeMs: Math.round(race.time * 1000),
-    bestLapMs: Math.round(race.time * 1000),
+    bestLapMs: Math.round(Math.min(race.bestLap ?? Infinity, race.time - (race.lapStart || 0)) * 1000),
     driftScore: Math.round(race.driftScore),
     topSpeed: Math.round(player.topSpeed),
     collisions: player.collisions,
@@ -332,167 +496,220 @@ function complete(finished) {
     distance: Math.round(player.distance),
   };
   result.medal = medalFor(race, result);
+  if (SOLO_MODES.includes(race.config.mode)) result.position = soloPosition(result.medal);
   const emitted = emitResult(race, result);
   if (emitted) {
     audio.blip(finished ? 988 : 220, 0.3);
+    $("msg").textContent = finished ? "FINISH" : { timeout: "OUT OF TIME", eliminated: "ELIMINATED" }[race.failReason] || "";
+    raceCam.setMode("cinematic");
+    $("controls").style.display = "none";
     emit(finished ? "session.raceCompleted" : "session.raceFailed", emitted);
   }
 }
 
+const LOCKED = ["Countdown", "GridReady"];
+const OVER = ["Results", "Finished", "Failed"];
+
 function stepSim(dt) {
   if (!world || !cars.length) return;
   const sample = input.sample();
-  if (sample.pause && !pauseLatch) {
-    pauseLatch = true;
-    if (race?.state === "Paused") {
-      resumeRace(race);
-      emit("session.resumed", {});
-    } else if (race) {
-      pauseRace(race);
-      emit("session.paused", {});
-    }
-  }
-  if (!sample.pause) pauseLatch = false;
-  if (race?.state === "Paused") return;
+  if (sample.pause && !pauseLatch) setPaused(race?.state !== "Paused");
+  pauseLatch = sample.pause;
+  if (!race || race.state === "Paused") return;
 
-  const locked = race && (race.state === "Countdown" || race.state === "GridReady" || race.state === "Results" || race.state === "Finished" || race.state === "Failed");
-  const player = cars[0];
-  const envBase = {
+  const over = OVER.includes(race.state);
+  const locked = LOCKED.includes(race.state);
+  const free = mode === "freedrive";
+  const env = {
     preset: launchPayload?.handlingPreset || "balanced",
     transmission: launchPayload?.transmission || "auto",
     damageDecay: true,
-    heightAt: (x, z) => world.height(x, z),
   };
 
-  const pSurface = world.surfaceAt(player.x, player.z);
-  const closest = world.spline.closest(player.x, player.z);
-  stepVehicle(player, sample, dt, {
-    ...envBase,
-    surface: pSurface,
-    controlsLocked: locked,
-    assistHeading: closest.heading,
+  cars.forEach((car, i) => {
+    if (car.remote) {
+      LanLink.applyRemote(car, dt);
+      const c = world.spline.closest(car.x, car.z, car.along);
+      car.along = c.along;
+      car.y = car.groundAt(car.x, car.z);
+      return;
+    }
+    const near = world.spline.closest(car.x, car.z, car.along);
+    // The player steers in screen terms; a positive physics steer turns the nose to the left.
+    const cmd = car.isPlayer && (autopilot || over) ? driveAi(car, autopilot || coolDown, world.spline, cars, dt, rng) : car.isPlayer ? { ...sample, steer: -sample.steer } : locked ? {} : driveAi(car, aiStates[i - 1], world.spline, cars, dt, rng);
+    // Past the flag of a point-to-point road there is nowhere left to drive.
+    if (over && !world.spline.closed) Object.assign(cmd, { throttle: 0, brake: car.speed > 1 ? 0.45 : 0, nitro: false });
+    stepVehicle(car, cmd, dt, {
+      ...env,
+      preset: car.isPlayer ? env.preset : "sport",
+      transmission: car.isPlayer ? env.transmission : "auto",
+      surface: world.surfaceAt(car.x, car.z, car.along),
+      controlsLocked: locked,
+      assistHeading: near.heading,
+      groundAt: car.groundAt,
+    });
+    const after = world.spline.closest(car.x, car.z, car.along);
+    car.along = after.along;
+    car.trackHeading = after.heading;
+    if (!free) collideBarrier(car, after, world.trackLimit);
+    else for (const box of world.boxes) collideBox(car, box);
+    if (!car.isPlayer && !locked) recoverIfStuck(car, aiStates[i - 1], world.spline);
   });
-  if (launchPayload?.mode !== "freedrive") collideBarrier(player, closest, world.roadWidth * 0.58);
 
-  for (let i = 1; i < cars.length; i++) {
-    const aiCar = cars[i];
-    if (aiCar.remote) {
-      LanLink.applyRemote(aiCar, dt);
-      continue;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < cars.length; i++) {
+      for (let j = i + 1; j < cars.length; j++) collideCars(cars[i], cars[j]);
+      if (cars[i].isPlayer && traffic) for (const t of traffic.cars) collideCars(cars[i], t);
     }
-    const ai = aiStates[i - 1];
-    const cmd = driveAi(aiCar, ai, world.spline, cars, dt, rng);
-    const c = world.spline.closest(aiCar.x, aiCar.z);
-    stepVehicle(aiCar, cmd, dt, { ...envBase, surface: world.surfaceAt(aiCar.x, aiCar.z), controlsLocked: locked, assistHeading: c.heading });
-    collideBarrier(aiCar, c, world.roadWidth * 0.8);
-    recoverIfStuck(aiCar, ai, world.spline);
-    aiCar.lap = aiCar.lap || 1;
   }
+  traffic?.update(dt, cars);
 
-    for (let pass = 0; pass < 3; pass++) {
-      for (let i = 0; i < cars.length; i++) {
-        for (let j = i + 1; j < cars.length; j++) collideCars(cars[i], cars[j], 2.35);
-      }
-    }
-    if (player.throttle > 0.4 && Math.abs(player.speed) < 2.2) {
-      player.unstuck = (player.unstuck || 0) + dt;
-      if (player.unstuck > 1.1) {
-        player.speed = Math.max(player.speed, 8);
-        player.x += Math.sin(player.yaw) * 1.4;
-        player.z += Math.cos(player.yaw) * 1.4;
-        player.unstuck = 0;
-      }
-    } else {
-      player.unstuck = 0;
-    }
-
-  if (player.drifting) particles.burst(player.x, player.y, player.z, 2, "#cccccc");
+  const player = cars[0];
+  if (player.drifting) particles.burst(player.x, player.y + 0.2, player.z, 2, "#cccccc");
   for (const car of cars) {
-    if (car.nitro) particles.burst(car.x - Math.sin(car.yaw), car.y, car.z - Math.cos(car.yaw), car.isPlayer ? 3 : 2, "#3da9fc");
+    if (car.nitro) particles.burst(car.x - Math.sin(car.yaw) * 2, car.y + 0.4, car.z - Math.cos(car.yaw) * 2, car.isPlayer ? 3 : 2, "#3da9fc");
   }
-  if (pSurface === "sand" || pSurface === "snow") particles.burst(player.x, player.y, player.z, 1, pSurface === "snow" ? "#eef6ff" : "#c2a36b");
-
+  if (Math.abs(player.speed) > 5 && (player.surface === "sand" || player.surface === "snow")) {
+    particles.burst(player.x, player.y + 0.1, player.z, 1, player.surface === "snow" ? "#eef6ff" : "#c2a36b");
+  }
   updateRaceLogic(dt);
 }
 
-function syncMeshes() {
+function syncMeshes(dt) {
   for (let i = 0; i < cars.length; i++) {
     const car = cars[i];
     const mesh = meshes[i];
+    const s = car.suspension;
     mesh.position.set(car.x, car.y, car.z);
-    mesh.rotation.y = car.yaw;
-    mesh.rotation.z = -car.steer * 0.04;
+    mesh.rotation.set(s.pitch, car.yaw, s.roll);
     if (mesh.userData.flame) mesh.userData.flame.visible = !!car.nitro;
-    for (const w of mesh.userData.wheels || []) {
-      const spin = w.userData.spin || w;
-      spin.rotation.x += car.speed * 0.08;
-    }
+    mesh.userData.brakes.visible = car.brake > 0.15 && car.speed > 0.5;
+    mesh.userData.wheels.forEach((hub, k) => {
+      hub.userData.restY ??= hub.position.y;
+      hub.position.y = hub.userData.restY + clamp(s.wheels[k], -0.12, 0.1);
+      if (k < 2) hub.rotation.y = car.steer * 0.42;
+      hub.userData.spin.rotation.x += (car.speed / mesh.userData.dims.wheel) * dt;
+    });
+    mesh.updateMatrixWorld(true);
   }
+  const p = cars[0];
+  if (headlight && p) {
+    const hx = Math.sin(p.yaw);
+    const hz = Math.cos(p.yaw);
+    headlight.intensity = 190 * world.lighting.state.glow;
+    headlight.position.set(p.x + hx * 1.8, p.y + 0.75, p.z + hz * 1.8);
+    headlight.target.position.set(p.x + hx * 20, p.y - 0.6, p.z + hz * 20);
+    headlight.target.updateMatrixWorld();
+  }
+}
+
+function clock(t) {
+  return `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, "0")}`;
 }
 
 function updateHud() {
-  if (!cars[0] || mode === "showroom") return;
+  if (!cars[0] || !race) return;
   const p = cars[0];
-  document.getElementById("speed").textContent = String(Math.round(Math.abs(p.speed) * 3.6));
-  document.getElementById("gear").textContent = String(p.gear);
-  document.getElementById("place").textContent = `P${placeOf(p)}`;
-  document.getElementById("lap").textContent = race ? `LAP ${Math.min(p.lap || 1, race.config.laps)}/${race.config.laps}` : "";
-  const t = race?.time || 0;
-  const m = Math.floor(t / 60);
-  const s = (t % 60).toFixed(3).padStart(6, "0");
-  document.getElementById("timer").textContent = `${m}:${s}`;
-  const nitroPct = Math.max(0, Math.min(100, p.nitroLeft ?? 0));
-  document.getElementById("nitroFill").style.width = `${nitroPct}%`;
-  document.getElementById("nitroLabel").textContent = `NOS ${nitroPct < 1 ? 0 : Math.round(nitroPct)}%`;
-  const nosBtn = document.getElementById("btnNitro");
-  nosBtn.classList.toggle("empty", nitroPct < 1);
-  nosBtn.classList.toggle("active", !!p.nitro);
+  const c = race.config;
+  const course = world.course;
+  const speed = Math.abs(p.speed) * (units === "mph" ? 2.237 : 3.6);
+  $("speed").textContent = String(Math.round(speed));
+  $("unit").textContent = units === "mph" ? "MPH" : "KM/H";
+  $("gear").textContent = p.speed < -0.5 ? "R" : String(p.gear);
+  $("rpm").style.setProperty("--v", clamp(((p.rpm || 0) - 700) / 6300, 0, 1).toFixed(3));
+  const place = placeOfCar(p);
+  $("placeNum").textContent = String(place);
+  $("placeOf").textContent = `/${cars.length}`;
+  const drift = race.drift;
+  const chain = c.mode === "drift" && drift?.points > 20;
+  $("lap").textContent = c.mode === "drift" ? `${Math.round(race.driftScore)} PTS`
+    : c.mode === "checkpoint" ? `GATE ${race.nextGate}/${course.gateCount}`
+      : c.mode === "elimination" ? `OUT IN ${Math.ceil(race.eliminationTimer)}s`
+        : course.closed ? `LAP ${lapOf(p.progress, course)}/${c.laps}`
+          : `${Math.max(0, Math.round(course.distance - p.progress.total))} M`;
+  $("timer").textContent = race.deadline ? clock(Math.max(0, race.deadline - race.time))
+    : c.mode === "drift" ? clock(Math.max(0, 60 - race.time)) : clock(race.time);
+  $("timer").classList.toggle("low", !!race.deadline && race.deadline - race.time < 8);
+  $("goal").textContent = c.mode === "time_trial" ? `GOLD ${clock(medalTimes(c).gold)}` : c.mode === "drift" ? `GOLD ${c.medals.gold}` : "";
+  $("combo").style.display = chain ? "block" : "none";
+  if (chain) $("combo").textContent = `${Math.round(drift.points)}  ×${driftCombo().toFixed(1)}`;
+  $("progress").style.setProperty("--v", clamp(p.progress.total / course.distance, 0, 1).toFixed(3));
+  $("nitroFill").style.width = `${clamp(p.nitroLeft, 0, 100)}%`;
+  $("btnNitro").classList.toggle("empty", p.nitroLeft < 1);
+  $("btnNitro").classList.toggle("active", !!p.nitro);
+  hudMap?.draw(cars, world.tokens);
+}
+
+/** Drops internal resolution when a device cannot keep up, instead of letting the race stutter. */
+function adaptResolution(dt) {
+  frameAvg += (dt - frameAvg) * 0.05;
+  slowFor = frameAvg > 1 / 42 ? slowFor + dt : 0;
+  if (slowFor < 2.5 || pixelRatio <= 0.6) return;
+  slowFor = 0;
+  pixelRatio = Math.max(0.6, pixelRatio * 0.82);
+  renderer.setPixelRatio(pixelRatio);
+  composer?.setPixelRatio(pixelRatio);
 }
 
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  requestAnimationFrame(frame);
+  const elapsed = (now - last) / 1000;
+  const dt = Math.min(0.1, Math.max(0, elapsed));
   last = now;
-  acc += dt;
+  if (!ready) return;
+  if (studio) {
+    if (!document.hidden) studio.render(dt, window.innerWidth / window.innerHeight);
+    return;
+  }
+  const paused = race?.state === "Paused" || document.hidden;
   const step = 1 / 60;
-  let n = 0;
-  while (acc >= step && n < 6) {
-    if (mode === "showroom" && cars[0]) {
-      showroomT += step;
-    } else {
-      stepSim(step);
-    }
+  acc = Math.min(acc + dt, 0.1);
+  while (acc >= step) {
+    stepSim(step);
     acc -= step;
-    n += 1;
   }
-  if (world && cars[0]) {
-    world.updateStreaming(cars[0].x, cars[0].z);
-    world.update(dt, cars[0].x, cars[0].z);
-    atmosphere?.update(dt, cars[0]);
-    LanLink.sendPose(cars[0]);
+  drawFrame(paused ? 0 : dt, now);
+  if (!document.hidden && elapsed < 0.5) adaptResolution(dt);
+}
+
+/** Advances everything visual by `live` seconds (0 while paused) and renders. */
+function drawFrame(live, now = performance.now()) {
+  const focus = cars[0];
+  world.updateStreaming(focus.x, focus.z);
+  syncMeshes(live);
+  if (live) raceCam.update(focus, live);
+  camera.updateMatrixWorld();
+  world.update(live, focus, camera);
+  if (live) {
+    if (crowd) crowdActive = crowd.update(live, [...cars, ...traffic.cars], focus);
+    atmosphere?.update(live, focus);
+    particles?.update(live, 1 - world.lighting.state.glow * 0.8);
+    trafficView?.sync((x, z) => world.groundAt(x, z));
+    crowdView?.sync(crowdActive, (x, z) => world.groundAt(x, z));
   }
-  syncMeshes();
-  particles?.update(dt);
-  if (mode === "showroom" && meshes[0]) {
-    raceCam.orbit(meshes[0].position, showroomT * 0.6);
-  } else if (cars[0]) {
-    raceCam.update(cars[0], dt);
-    audio.updateEngine(cars[0].rpm, cars[0].throttle, cars[0].slip);
-  }
+  LanLink.sendPose(focus);
+  audio.updateEngine(focus.rpm, focus.throttle, focus.slip);
   updateHud();
-  if (now - telemetryAt > 100 && cars[0] && race) {
+  if (now - telemetryAt > 100 && race) {
     telemetryAt = now;
     emit("session.telemetry", {
-      x: cars[0].x,
-      z: cars[0].z,
-      speed: cars[0].speed,
-      place: placeOf(cars[0]),
-      lap: cars[0].lap || 1,
-      state: race.state,
+      x: focus.x, z: focus.z, speed: focus.speed, place: placeOfCar(focus), lap: lapOf(focus.progress, world.course), state: race.state, distance: focus.distance,
     });
   }
-  if (composer) composer.render();
-  else renderer.render(scene, camera);
-  requestAnimationFrame(frame);
+  renderer.info.reset();
+  if (composer) {
+    composer.bloom.strength = 0.16 + world.lighting.state.glow * 0.42;
+    if (composer.motionBlur) {
+      composer.motionBlur.enabled = live > 0;
+      const near = meshes.map((m, i) => ({ m, d: i ? m.position.distanceToSquared(camera.position) : -1 })).sort((a, b) => a.d - b.d).map((x) => x.m);
+      composer.motionBlur.track(near, live, teleported);
+    }
+    composer.render();
+  } else {
+    renderer.setRenderTarget(null);
+    renderer.render(scene, camera);
+  }
+  teleported = false;
 }
 
 function handleMessage(data) {
@@ -504,7 +721,9 @@ function handleMessage(data) {
       return;
     }
   }
-  if (!msg || msg.v !== CONTRACT) {
+  // Other scripts and extensions also post to this window; only session messages are ours.
+  if (typeof msg?.type !== "string" || !msg.type.startsWith("session.")) return;
+  if (msg.v !== CONTRACT) {
     emit("session.error", { reason: "bad_contract" });
     return;
   }
@@ -515,20 +734,28 @@ function handleMessage(data) {
       audio.unlock();
       launch(p);
       break;
+    case "session.setLook": {
+      // Garage preview: swap car or parts without rebuilding the room.
+      const def = catalog && byId(catalog.cars.cars, p.carId);
+      if (studio && def) studio.setCar(def, { ...p.customization, paint: p.customization?.paint || def.paints[0] });
+      break;
+    }
     case "session.start":
       if (race) startCountdown(race);
       break;
     case "session.pause":
-      if (race) pauseRace(race);
+      setPaused(true);
       break;
     case "session.resume":
-      if (race) resumeRace(race);
+      setPaused(false);
       break;
     case "session.restart":
-      if (launchPayload) launch({ ...launchPayload, sessionId: `${launchPayload.sessionId}-r${Date.now()}` });
+      restart();
       break;
     case "session.exit":
-      failRace(race || createRace({ sessionId: "exit" }), "exit");
+      if (race) failRace(race, "exit");
+      LanLink.disconnect();
+      audio.setPaused(true);
       emit("session.raceFailed", { reason: "exit", sessionId: launchPayload?.sessionId });
       break;
     case "session.setCamera":
@@ -543,11 +770,34 @@ function handleMessage(data) {
   }
 }
 
-window.streetRushReceive = handleMessage;
+window.streetRushReceive = (data) => {
+  // A WebView only reports that a script failed, not why, so send the reason over the bridge.
+  try {
+    handleMessage(data);
+  } catch (err) {
+    emit("session.error", { reason: "message_failed", detail: String(err?.stack || err) });
+  }
+};
 window.addEventListener("message", (e) => handleMessage(e.data));
+/** Read-only snapshot for tests and profiling. */
+window.streetRushDebug = () => ({
+  mode,
+  state: race?.state,
+  hour: world?.lighting.hour,
+  calls: renderer.info.render.calls,
+  modules: world?.moduleCount,
+  probes: world?.gi.total,
+  giSweeps: world?.gi.sweeps,
+  pixelRatio,
+  frameMs: frameAvg * 1000,
+  cars: cars.map((c) => ({ name: c.name, x: c.x, y: c.y, z: c.z, yaw: c.yaw, speed: c.speed, total: c.progress.total, pitch: c.suspension.pitch, roll: c.suspension.roll, wheels: [...c.suspension.wheels], hits: c.collisions })),
+  traffic: traffic?.cars.map((c) => ({ x: c.x, z: c.z, speed: c.speed })),
+  crowd: crowdActive.length,
+});
 
-function applyControlLayout(controls) {
-  const root = document.getElementById("controls");
+function applyControlLayout(controls, transmission) {
+  const root = $("controls");
+  root.dataset.manual = transmission === "manual" ? "1" : "0";
   root.dataset.layout = controls.layout || "standard";
   root.dataset.size = controls.size || "normal";
   root.dataset.height = controls.height || "normal";
@@ -598,13 +848,52 @@ function resetSteer() {
   input.setTouch({ steer: 0 });
   steerThumb.style.left = "";
 }
+for (const [id, dir] of [["btnL", -1], ["btnR", 1]]) $(id).addEventListener("pointerdown", () => (input.shift = dir));
 steerPad.addEventListener("pointerup", resetSteer);
 steerPad.addEventListener("pointercancel", resetSteer);
-document.getElementById("pauseBtn").addEventListener("click", () => {
-  if (!race) return;
-  if (race.state === "Paused") resumeRace(race);
-  else pauseRace(race);
+$("pauseBtn").addEventListener("click", () => setPaused(race?.state !== "Paused"));
+$("resumeBtn").addEventListener("click", () => setPaused(false));
+$("restartBtn").addEventListener("click", restart);
+$("quitBtn").addEventListener("click", () => emit("session.quit", {}));
+
+const fingers = new Map();
+canvas.addEventListener("pointerdown", (e) => {
+  if (!studio) return;
+  canvas.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId, e);
 });
+canvas.addEventListener("pointermove", (e) => {
+  const from = fingers.get(e.pointerId);
+  if (!studio || !from) return;
+  if (fingers.size === 1) studio.drag(e.clientX - from.clientX, e.clientY - from.clientY);
+  else {
+    const other = [...fingers.values()].find((f) => f.pointerId !== e.pointerId);
+    const gap = (p) => Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY) || 1;
+    studio.zoomBy(gap(from) / gap(e));
+  }
+  fingers.set(e.pointerId, e);
+});
+for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, (e) => fingers.delete(e.pointerId));
+canvas.addEventListener("wheel", (e) => studio?.zoomBy(e.deltaY > 0 ? 1.06 : 0.94), { passive: true });
+
+/** Used by tool/render_art.mjs: a car on a transparent background, as a data URL. */
+window.streetRushArt = (carId, paint, yaw = 0.72) => {
+  const art = new Studio(renderer, { backdrop: false });
+  const def = byId(catalog.cars.cars, carId);
+  art.setCar(def, { paint });
+  art.zoom = 0.88;
+  art.yaw = yaw;
+  art.pitch = 0.16;
+  art.spin = 0;
+  renderer.setClearColor(0, 0);
+  art.render(0, window.innerWidth / window.innerHeight);
+  const out = document.createElement("canvas");
+  out.width = canvas.width;
+  out.height = canvas.height;
+  const g = out.getContext("2d");
+  g.drawImage(canvas, 0, 0);
+  return g.getImageData(0, 0, out.width, out.height);
+};
 
 const wheel = document.getElementById("wheel");
 wheel.addEventListener("pointerdown", (e) => wheel.setPointerCapture(e.pointerId));
@@ -614,33 +903,49 @@ wheel.addEventListener("pointermove", (e) => {
   const x = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
   input.setTouch({ steer: Math.max(-1, Math.min(1, x)) });
 });
-wheel.addEventListener("pointerup", () => input.setTouch({ steer: 0 }));
+for (const type of ["pointerup", "pointercancel"]) wheel.addEventListener(type, () => input.setTouch({ steer: 0 }));
 
 window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  resizePost(composer, window.innerWidth, window.innerHeight);
+  composer?.setSize(window.innerWidth, window.innerHeight);
 });
 
-window.addEventListener("pointerdown", () => audio.unlock(), { once: true });
+window.addEventListener("pointerdown", () => {
+  audio.unlock();
+  input.requestMotion();
+});
+window.addEventListener("keydown", () => audio.unlock());
+document.addEventListener("visibilitychange", () => {
+  // A LAN race carries on without you; everything else waits.
+  if (document.hidden && mode !== "lan") setPaused(true);
+});
 
-loadCatalog().then(() => {
-  emit("session.ready", { contract: CONTRACT });
-  const params = new URLSearchParams(location.search);
-  if (params.get("demo") === "1" || window.parent === window) {
+loadCatalog().then(
+  () => {
+    window.streetRushReady = true;
+    emit("session.ready", { contract: CONTRACT });
+    const params = new URLSearchParams(location.search);
+    // Demo race for a plain browser tab only. Inside the app, Flutter launches the session.
+    const standalone = window.parent === window && !window.StreetRushBridge;
+    if (artMode || launchId || !(params.get("demo") === "1" || standalone)) return;
     launch({
       sessionId: "demo",
       mode: params.get("mode") || "race",
       cityId: params.get("city") || "neon_bay",
       trackId: params.get("track") || "nb_harbor_loop",
-      raceId: params.get("race") || "nb_harbor_circuit",
+      raceId: params.get("mode") === "freedrive" ? null : params.get("race") || "nb_harbor_circuit",
       carId: params.get("car") || "city_hatch",
-      graphicsPreset: "high",
+      camera: params.get("camera") || "chase",
+      graphicsPreset: params.get("graphics") || "high",
       handlingPreset: "balanced",
+      autopilot: params.get("auto") === "1",
       timeOfDay: params.get("time") || "day",
+      dayNightCycle: params.get("cycle") !== "0",
     });
-  }
-});
+  },
+  (err) => emit("session.error", { reason: "data_failed", detail: String(err?.message || err) }),
+);
 
 requestAnimationFrame(frame);

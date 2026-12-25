@@ -186,4 +186,8 @@ Not claimed unless actually done:
 
 1. Local Android: install SDK, `flutter build apk`, play on device, profile FPS.  
 2. Local iOS: macOS + Xcode, `flutter build ios`, play on device.  
-3. Optional native upgrade: create Unity 6 URP project, implement the same Game Session API, export libraries, replace the WebView host without rewriting Flutter career screens.  
+3. Optional native upgrade: create Unity 6 URP project, implement the same Game Session API, export libraries, replace the WebView host without rewriting Flutter career screens.
+
+## Update, December 2026: app layer rebuilt
+
+A second audit ran on a Mac. Unity, Unity Hub and Godot are not installed, there is no Unity project or licence, and about 16 GB of disk is free. The WebGL runtime works on iOS, Android and web, so the engine decision stands. All Flutter screens were replaced; the save format, career rules and session contract were kept. See `docs/SCREEN_MAP.md` for the screens and for what is not built.

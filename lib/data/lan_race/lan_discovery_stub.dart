@@ -9,6 +9,6 @@ class DiscoveredHost {
 
 class LanDiscovery {
   Stream<DiscoveredHost> get hosts => const Stream.empty();
-  Future<void> start() async {}
+  Future<bool> start() async => false;
   Future<void> stop() async {}
 }

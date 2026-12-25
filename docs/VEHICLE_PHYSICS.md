@@ -12,9 +12,13 @@ Arcade-simulation hybrid designed for 60 Hz mobile:
 - Weight, wheelbase, and center-of-mass bias affect turn-in and traction.
 - Nitro is an NFS-style boost tank. Races start full. Holding boost drains 20% per second; the tank refills 10% per second when not boosting. Boost only applies with throttle.
 - Collision impulse reduces speed and adds a short damage penalty.
-- Drift: rear grip drops under handbrake or opposite-lock + throttle; yaw inertia carries the slide.
+- Drift: the handbrake with steering starts a slide. Throttle and steering into the bend hold it, easing off ends it, and the angle is limited so a held slide does not spin. `driftBias` and the Drift preset make slides longer.
 
 This is not PhysX. It is a deterministic gameplay model whose inputs are the car JSON stats and upgrade levels.
+
+## Suspension
+
+Four spring-damper corners follow the ground under each wheel. Acceleration loads the rear, braking the front and cornering the outside, so the body squats, dives and rolls.
 
 ## Stat mapping
 

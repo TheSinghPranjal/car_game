@@ -13,15 +13,33 @@ class LanClient {
   Stream<LanLobby> get lobbyStream => _lobbyCtrl.stream;
   Stream<LanLobby> get startStream => _startCtrl.stream;
 
+  final _endCtrl = StreamController<String>.broadcast();
+
+  /// Why the connection ended: `full`, `started` or `closed`.
+  Stream<String> get endStream => _endCtrl.stream;
+
+  /// Throws when the host cannot be reached.
   Future<void> connect(String host, int port) async {
-    _channel = WebSocketChannel.connect(Uri.parse('ws://$host:$port'));
-    _channel!.stream.listen((raw) {
-      final msg = jsonDecode(raw as String) as Map<String, dynamic>;
+    final channel = WebSocketChannel.connect(Uri(scheme: 'ws', host: host, port: port));
+    await channel.ready.timeout(const Duration(seconds: 6));
+    _channel = channel;
+    channel.stream.listen((raw) {
+      if (_lobbyCtrl.isClosed) return;
+      final Map<String, dynamic> msg;
+      try {
+        msg = jsonDecode(raw as String) as Map<String, dynamic>;
+      } catch (_) {
+        return;
+      }
       if (msg['type'] == 'lobby') {
         _lobbyCtrl.add(LanLobby.fromJson(Map<String, dynamic>.from(msg['lobby'] as Map)));
       } else if (msg['type'] == 'start') {
         _startCtrl.add(LanLobby.fromJson(Map<String, dynamic>.from(msg['lobby'] as Map)));
+      } else if (msg['type'] == 'rejected') {
+        _endCtrl.add('${msg['reason']}');
       }
+    }, onError: (_) {}, onDone: () {
+      if (!_endCtrl.isClosed) _endCtrl.add('closed');
     });
   }
 
@@ -30,7 +48,8 @@ class LanClient {
   }
 
   Future<void> close() async {
-    await _channel?.sink.close();
+    unawaited(_channel?.sink.close());
+    await _endCtrl.close();
     await _lobbyCtrl.close();
     await _startCtrl.close();
   }

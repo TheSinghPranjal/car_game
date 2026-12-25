@@ -18,6 +18,7 @@ class GameCatalog {
     required this.dailies,
     required this.achievements,
     required this.customization,
+    this.levelRanks = const [],
   });
 
   final List<CarDef> cars;
@@ -33,10 +34,20 @@ class GameCatalog {
   final List<AchievementDef> achievements;
   final Map<String, dynamic> customization;
 
+  /// Rank needed to buy each upgrade level; index 0 is level 1.
+  final List<String> levelRanks;
+
   CarDef car(String id) => cars.firstWhere((c) => c.id == id, orElse: () => cars.first);
   CityDef city(String id) => cities.firstWhere((c) => c.id == id, orElse: () => cities.first);
   RaceDef race(String id) => races.firstWhere((r) => r.id == id);
+  TrackDef track(String id) => tracks.firstWhere((t) => t.id == id, orElse: () => tracks.first);
   RankDef rank(String id) => ranks.firstWhere((r) => r.id == id, orElse: () => ranks.first);
+
+  /// Factory colour. Cars in a class share a paint list, so each takes a different one (as in the artwork).
+  String defaultPaint(CarDef car) {
+    final inClass = cars.where((c) => c.category == car.category).toList().indexOf(car);
+    return car.paints[(inClass + 2) % car.paints.length];
+  }
 
   int rankIndex(String id) => ranks.indexWhere((r) => r.id == id).clamp(0, ranks.length - 1);
 
@@ -86,6 +97,7 @@ class GameCatalog {
       achievements:
           (achievements['achievements'] as List).map((e) => AchievementDef.fromJson(e as Map<String, dynamic>)).toList(),
       customization: customization,
+      levelRanks: (upgrades['levelRanks'] as List? ?? const []).cast<String>(),
     );
   }
 }

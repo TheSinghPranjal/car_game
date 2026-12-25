@@ -4,8 +4,8 @@ const LAYOUTS = {
   industrial_district: { kind: "yard", spacing: 40, extent: 200, street: 11, sidewalk: 1.6, downtown: 40 },
   midnight_port: { kind: "yard", spacing: 40, extent: 210, street: 11, sidewalk: 1.6, downtown: 36 },
   dust_valley: { kind: "town", spacing: 42, extent: 90, street: 12, sidewalk: 1.8, downtown: 40 },
-  green_hills: { kind: "village", spacing: 34, extent: 78, street: 9, sidewalk: 1.6, downtown: 28 },
-  frost_peak: { kind: "village", spacing: 32, extent: 74, street: 9, sidewalk: 1.5, downtown: 26 },
+  green_hills: { kind: "village", spacing: 34, extent: 150, street: 9, sidewalk: 1.6, downtown: 28 },
+  frost_peak: { kind: "village", spacing: 36, extent: 150, street: 9, sidewalk: 1.5, downtown: 26 },
   redstone_canyon: { kind: "canyon", spacing: 50, extent: 60, street: 10, sidewalk: 1.2, downtown: 20 },
 };
 
@@ -31,8 +31,9 @@ export function secondarySegments(city) {
   const layout = layoutFor(city);
   if (layout.kind === "canyon") return [];
   const segs = [];
-  const min = -layout.extent;
-  const max = layout.extent;
+  // Streets run on multiples of the spacing, the same grid onCityStreet and lotsInChunk use.
+  const max = Math.floor(layout.extent / layout.spacing) * layout.spacing;
+  const min = -max;
   for (let x = min; x <= max + 0.1; x += layout.spacing) {
     segs.push({ ax: x, az: min, bx: x, bz: max, width: layout.street });
   }
@@ -109,14 +110,4 @@ export function lotsInChunk(city, ox, oz, size, rng) {
     }
   }
   return lots;
-}
-
-export function districtColor(city, lot) {
-  if (city.theme === "coastal_metro") return lot.h > 24 ? 0x2b3b55 : 0x3a4a63;
-  if (city.theme === "old_quarter") return 0x6b5344;
-  if (city.theme === "industrial" || city.theme === "port") return 0x4a433c;
-  if (city.theme === "desert" || city.theme === "canyon") return 0x8a6238;
-  if (city.theme === "alpine") return 0x6d6258;
-  if (city.theme === "countryside") return 0x6a5a48;
-  return 0x3a4558;
 }

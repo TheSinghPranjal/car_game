@@ -1442,6 +1442,21 @@ function sharedAssets() {
   return shared;
 }
 
+const TINTS = { smoke: 0x6a7078, limo: 0x15181c, ice: 0x6fc3ff, amber: 0xffa040 };
+const tintCache = new Map();
+/** Window glass, shared between cars that chose the same tint. */
+function tintedGlass(id) {
+  const base = sharedAssets().glass;
+  if (!TINTS[id]) return base;
+  if (!tintCache.has(id)) {
+    const m = base.clone();
+    m.color.setHex(TINTS[id]);
+    m.userData.env = base.userData.env * (id === "limo" ? 0.6 : 0.9);
+    tintCache.set(id, m);
+  }
+  return tintCache.get(id);
+}
+
 function caliperMaterial(hex) {
   const s = sharedAssets();
   if (!s.calipers.has(hex)) {
@@ -1586,6 +1601,14 @@ function buildFlame(tips) {
 
 const RIM_BY_OPTION = { mesh: "mesh", deep: "deep", rally: "rally" };
 const SPOILER_BY_OPTION = { lip: "lip", gt: "gt" };
+let brakeMat = null;
+/** Soft red bloom laid over the tail lamps while braking. */
+function brakeMaterial() {
+  brakeMat ??= new THREE.MeshBasicMaterial({
+    map: sharedAssets().footprint, color: new THREE.Color(3.2, 0.12, 0.06), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  });
+  return brakeMat;
+}
 const flatPlane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const plateGeometry = new THREE.PlaneGeometry(0.46, 0.125).rotateY(Math.PI);
 
@@ -1596,6 +1619,7 @@ const plateGeometry = new THREE.PlaneGeometry(0.46, 0.125).rotateY(Math.PI);
  *   wheels  [frontL, frontR, rearL, rearR] hub groups. `hub.userData.spin` is the rotating assembly;
  *           the caliper stays on the hub. Euler order is ZYX, so spinning the hub itself is also safe.
  *   flame   nitro jets, hidden until `.visible` is set
+ *   brakes  brake-lamp glow, hidden until `.visible` is set
  *   dims    { l, w, h, ride, wheel }
  */
 export function buildCarMesh(carDef, customization = {}) {
@@ -1612,11 +1636,16 @@ export function buildCarMesh(carDef, customization = {}) {
   const { b, geometry, plateAt, tips } = bodyAssets(id, spoiler, kit, blackRoof);
 
   const paint = new THREE.Color(options.paint || carDef?.paints?.[0] || "#d9dee7");
+  // Lacquer deepens the pigment under it: colours grow richer while white stays white.
+  for (const k of ["r", "g", "b"]) paint[k] = paint[k] ** 1.55 * 0.82;
   const paintMat = new THREE.MeshPhysicalMaterial({
-    color: paint, vertexColors: true, metalness: 0.58, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.09,
-    envMap: mats.envMap, emissive: paint, emissiveIntensity: 0.045,
+    color: paint, vertexColors: true,
+    // Metallic base under a hard, polished clear coat: broad soft colour with sharp reflections on top.
+    metalness: 0.5, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.06,
+    envMap: mats.envMap,
   });
-  paintMat.userData.env = 1;
+  paintMat.userData.ssr = 0.4;
+  paintMat.userData.env = 1.7;
 
   const group = new THREE.Group();
   group.name = `car:${carDef?.id || id}`;
@@ -1634,7 +1663,7 @@ export function buildCarMesh(carDef, customization = {}) {
   add(geometry.trim, mats.trim, true);
   add(geometry.metal, mats.metal, false);
   add(geometry.glow, mats.glow, false);
-  const glass = add(geometry.glass, mats.glass, false);
+  const glass = add(geometry.glass, tintedGlass(options.tint), false);
   glass.renderOrder = 3;
 
   const tag = new THREE.Mesh(plateGeometry, plateMaterial(options.plate));
@@ -1708,6 +1737,19 @@ export function buildCarMesh(carDef, customization = {}) {
   const flame = buildFlame(tips);
   group.add(flame);
 
+  const brakes = new THREE.Group();
+  for (const side of [-1, 1]) {
+    const lamp = new THREE.Mesh(flatPlane, brakeMaterial());
+    lamp.rotation.x = -Math.PI / 2;
+    lamp.position.set(side * cat.w * 0.36, cat.ride + cat.h * 0.36, -cat.l / 2 - 0.06);
+    lamp.scale.set(0.62, 1, 0.42);
+    brakes.add(lamp);
+  }
+  brakes.visible = false;
+  group.add(brakes);
+
+  group.rotation.order = "YXZ";
+  group.userData.brakes = brakes;
   group.userData.wheels = wheels;
   group.userData.flame = flame;
   group.userData.dims = cat;

@@ -26,21 +26,6 @@ function noise(ctx, size, alpha = 28) {
   ctx.putImageData(img, 0, 0);
 }
 
-export function makeAsphaltMaps() {
-  const { c, ctx, size } = canvas(256);
-  ctx.fillStyle = "#6a7380";
-  ctx.fillRect(0, 0, size, size);
-  noise(ctx, size, 22);
-  const color = toTexture(c, 18);
-
-  const h = canvas(256);
-  h.ctx.fillStyle = "#808080";
-  h.ctx.fillRect(0, 0, h.size, h.size);
-  noise(h.ctx, h.size, 40);
-  const displacement = toTexture(h.c, 18);
-  return { color, displacement };
-}
-
 export function makeGroundMaps(base = "#3d4a3a") {
   const { c, ctx, size } = canvas(256);
   ctx.fillStyle = base;
@@ -96,22 +81,6 @@ export function makeRockMaps() {
   alpha.ctx.ellipse(64, 64, 54, 46, 0.3, 0, Math.PI * 2);
   alpha.ctx.fill();
   return { color: toTexture(c, 1), displacement: toTexture(c, 1), alpha: new THREE.CanvasTexture(alpha.c) };
-}
-
-export function makeFlowMap() {
-  const { c, ctx, size } = canvas(128);
-  const img = ctx.createImageData(size, size);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const i = (y * size + x) * 4;
-      img.data[i] = 128 + Math.sin(x * 0.08) * 50;
-      img.data[i + 1] = 128 + Math.cos(y * 0.07) * 50;
-      img.data[i + 2] = 128;
-      img.data[i + 3] = 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  return toTexture(c, 4);
 }
 
 export function makeWaterNormals() {

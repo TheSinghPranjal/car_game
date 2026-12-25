@@ -8,7 +8,11 @@ export class GameAudio {
   }
 
   async unlock() {
-    if (this.ctx) return;
+    if (this.ctx) {
+      // A context created outside a tap starts suspended; every later tap may revive it.
+      if (this.ctx.state !== "running" && !this.paused) this.ctx.resume().catch(() => {});
+      return;
+    }
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     this.ctx = new Ctx();
@@ -26,6 +30,12 @@ export class GameAudio {
     this._music();
   }
 
+  setPaused(paused) {
+    this.paused = paused;
+    if (!this.ctx) return;
+    (paused ? this.ctx.suspend() : this.ctx.resume()).catch(() => {});
+  }
+
   setVolumes(master, music) {
     this.master = master;
     this.music = music;
@@ -37,11 +47,14 @@ export class GameAudio {
     this.osc.frequency.setTargetAtTime(60 + rpm * 0.04, t, 0.05);
     this.filter.frequency.setTargetAtTime(400 + rpm * 0.12, t, 0.08);
     this.engineGain.gain.setTargetAtTime((0.02 + throttle * 0.05) * this.master, t, 0.05);
-    if (slip > 0.22) this._noise(0.04 * this.master, 0.08, 1200);
+    if (slip > 0.22 && t - (this.lastSkid || 0) > 0.07) {
+      this.lastSkid = t;
+      this._noise(0.04 * this.master, 0.1, 1200);
+    }
   }
 
   blip(freq = 660, dur = 0.12) {
-    if (!this.ctx) return;
+    if (!this.ctx || this.master <= 0) return;
     const o = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     o.frequency.value = freq;
@@ -55,11 +68,13 @@ export class GameAudio {
 
   _noise(gain, dur, freq) {
     if (!this.ctx) return;
-    const buffer = this.ctx.createBuffer(1, this.ctx.sampleRate * dur, this.ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    if (!this.noiseBuffer) {
+      this.noiseBuffer = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
+      const data = this.noiseBuffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
     const src = this.ctx.createBufferSource();
-    src.buffer = buffer;
+    src.buffer = this.noiseBuffer;
     const f = this.ctx.createBiquadFilter();
     f.frequency.value = freq;
     const g = this.ctx.createGain();
@@ -67,7 +82,7 @@ export class GameAudio {
     src.connect(f);
     f.connect(g);
     g.connect(this.ctx.destination);
-    src.start();
+    src.start(0, Math.random() * 0.8, dur);
   }
 
   _music() {
@@ -75,7 +90,8 @@ export class GameAudio {
     const notes = [196, 247, 294, 330, 294, 247];
     let i = 0;
     const play = () => {
-      if (!this.ctx) return;
+      this._musicTimer = setTimeout(play, 380);
+      if (this.ctx.state !== "running" || this.music * this.master <= 0) return;
       const o = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       o.type = "triangle";
@@ -87,7 +103,6 @@ export class GameAudio {
       g.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.35);
       o.stop(this.ctx.currentTime + 0.36);
       i += 1;
-      this._musicTimer = setTimeout(play, 380);
     };
     play();
   }

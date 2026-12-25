@@ -13,6 +13,10 @@ class LanHostServer {
   RawDatagramSocket? _beacon;
   Timer? _beaconTimer;
   final _clients = <WebSocket>{};
+
+  /// Lobby connections by player. Races open their own sockets, which are not listed here.
+  final _members = <WebSocket, String>{};
+  final _left = <String>{};
   final _lobbyCtrl = StreamController<LanLobby>.broadcast();
 
   Stream<LanLobby> get lobbyStream => _lobbyCtrl.stream;
@@ -28,7 +32,8 @@ class LanHostServer {
         _clients.add(socket);
         socket.listen(
           (raw) => _onMessage(socket, raw),
-          onDone: () => _clients.remove(socket),
+          onDone: () => _drop(socket),
+          onError: (_) => _drop(socket),
         );
         _send(socket, {'type': 'lobby', 'lobby': lobby.toJson()});
       } else {
@@ -41,13 +46,30 @@ class LanHostServer {
     _lobbyCtrl.add(lobby);
   }
 
+  void _drop(WebSocket socket) {
+    _clients.remove(socket);
+    final id = _members.remove(socket);
+    if (id == null) return;
+    if (lobby.started) {
+      // The grid is fixed until the race ends.
+      _left.add(id);
+    } else {
+      lobby.removePlayer(id);
+      updateLobby();
+    }
+  }
+
   void _onMessage(WebSocket socket, dynamic raw) {
     try {
       final msg = jsonDecode(raw as String) as Map<String, dynamic>;
       switch (msg['type']) {
         case 'join':
           final player = LanPlayer.fromJson(Map<String, dynamic>.from(msg['player'] as Map));
-          lobby.addPlayer(player);
+          if (!lobby.addPlayer(player)) {
+            _send(socket, {'type': 'rejected', 'reason': lobby.started ? 'started' : 'full'});
+            return;
+          }
+          _members[socket] = player.id;
           _broadcast({'type': 'lobby', 'lobby': lobby.toJson()});
           _lobbyCtrl.add(lobby);
           break;
@@ -60,7 +82,17 @@ class LanHostServer {
     } catch (_) {}
   }
 
+  /// Back to the lobby after a race, so another can start and new friends can join.
+  void endRace() {
+    lobby.started = false;
+    _left
+      ..forEach(lobby.removePlayer)
+      ..clear();
+    updateLobby();
+  }
+
   void updateLobby() {
+    if (_lobbyCtrl.isClosed) return;
     _broadcast({'type': 'lobby', 'lobby': lobby.toJson()});
     _lobbyCtrl.add(lobby);
   }
@@ -92,14 +124,18 @@ class LanHostServer {
           maxPlayers: lobby.maxPlayers,
         ),
       );
-      _beacon?.send(payload, InternetAddress('255.255.255.255'), LanProtocol.discoveryPort);
+      try {
+        _beacon?.send(payload, InternetAddress('255.255.255.255'), LanProtocol.discoveryPort);
+      } on SocketException {
+        // No network for a moment; the next beacon tries again.
+      }
     });
   }
 
   Future<void> stop() async {
     _beaconTimer?.cancel();
     _beacon?.close();
-    for (final c in _clients) {
+    for (final c in _clients.toList()) {
       await c.close();
     }
     await _server?.close(force: true);
@@ -108,11 +144,26 @@ class LanHostServer {
 }
 
 Future<String?> localHotspotAddress() async {
-  final interfaces = await NetworkInterface.list(type: InternetAddressType.IPv4);
-  for (final iface in interfaces) {
+  final found = <(String, String)>[];
+  for (final iface in await NetworkInterface.list(type: InternetAddressType.IPv4)) {
     for (final addr in iface.addresses) {
-      if (!addr.isLoopback) return addr.address;
+      if (!addr.isLoopback) found.add((iface.name, addr.address));
     }
   }
-  return null;
+  return bestLanAddress(found);
+}
+
+/// Picks the address friends can reach: hotspot and Wi-Fi first, never mobile data or VPN if avoidable.
+String? bestLanAddress(List<(String, String)> interfaces) {
+  int score((String, String) entry) {
+    final (name, address) = entry;
+    if (RegExp(r'^(rmnet|ccmni|pdp_ip|utun|tun|ppp|ipsec)').hasMatch(name)) return 0;
+    final hotspot = RegExp(r'^(bridge|ap|swlan|softap)').hasMatch(name) ? 4 : 0;
+    final wifi = RegExp(r'^(wlan|en)').hasMatch(name) ? 2 : 0;
+    final private = RegExp(r'^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)').hasMatch(address) ? 2 : 0;
+    return 1 + hotspot + wifi + private;
+  }
+
+  if (interfaces.isEmpty) return null;
+  return interfaces.reduce((a, b) => score(b) > score(a) ? b : a).$2;
 }

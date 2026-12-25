@@ -1,34 +1,38 @@
 import * as THREE from "three";
 import { Water } from "three/addons/objects/Water.js";
-import { makeFlowMap, makeWaterNormals } from "./textures.js";
+import { makeWaterNormals } from "./textures.js";
 
-export function buildFlowWater(scene, city, sunDir) {
-  const size = city.waterSize || (city.id === "frost_peak" ? 110 : 150);
-  const geo = new THREE.PlaneGeometry(size, size, 32, 32);
-  const water = new Water(geo, {
-    textureWidth: 256,
-    textureHeight: 256,
-    waterNormals: makeWaterNormals(),
-    sunDirection: sunDir.clone().normalize(),
-    sunColor: 0xffffff,
-    waterColor: city.id === "frost_peak" ? 0x9ec4d8 : 0x0d3b55,
-    distortionScale: 3.2,
-    fog: !!scene.fog,
-  });
-  water.rotation.x = -Math.PI / 2;
-  const pos = city.waterPos || [0, city.id === "neon_bay" ? -0.2 : 0.05, city.id === "neon_bay" ? -188 : 0];
-  water.position.set(pos[0], pos[1], pos[2]);
-  water.userData.flow = makeFlowMap();
-  scene.add(water);
-  return water;
+/** Lakes and harbours. `level` overrides the city's water height; `reflective` picks the mirrored shader. */
+export function buildFlowWater(scene, city, { size, x, y, z, frozen = false, reflective = true }) {
+  const geo = new THREE.PlaneGeometry(size, size);
+  let mesh;
+  if (frozen || !reflective) {
+    const mat = new THREE.MeshStandardMaterial({ color: frozen ? 0xbcd6e6 : 0x0f3d57, roughness: frozen ? 0.16 : 0.22, metalness: 0.05 });
+    mat.userData.ssr = 0.7;
+    mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+  } else {
+    mesh = new Water(geo, {
+      textureWidth: 256,
+      textureHeight: 256,
+      waterNormals: makeWaterNormals(),
+      sunDirection: new THREE.Vector3(0, 1, 0),
+      sunColor: 0xffffff,
+      waterColor: 0x0d3b55,
+      distortionScale: 3.2,
+      fog: !!scene.fog,
+    });
+  }
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(x, y, z);
+  scene.add(mesh);
+  return mesh;
 }
 
-export function updateWater(water, dt) {
-  if (!water) return;
-  water.material.uniforms.time.value += dt * 0.6;
-  const flow = water.userData.flow;
-  if (flow) {
-    flow.offset.x += dt * 0.03;
-    flow.offset.y += dt * 0.015;
-  }
+export function updateWater(water, dt, state) {
+  const u = water?.material.uniforms;
+  if (!u?.time) return;
+  u.time.value += dt * 0.6;
+  u.sunDirection.value.copy(state.sunDir);
+  u.sunColor.value.copy(state.sunColor).multiplyScalar(Math.min(1, state.sunIntensity));
 }

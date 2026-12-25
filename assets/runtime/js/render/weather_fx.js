@@ -32,11 +32,10 @@ export class AtmosphereFx {
       new THREE.PointsMaterial({
         color: mist ? 0xdde6f2 : 0xffffff,
         map: circleSprite(),
-        size: mist ? 1.1 : 0.35,
+        size: mist ? 0.45 : 0.3,
         transparent: true,
-        opacity: mist ? 0.12 : 0.05,
+        opacity: mist ? 0.08 : 0.05,
         depthWrite: false,
-        alphaTest: 0.05,
       }),
     );
     scene.add(this.points);
@@ -47,7 +46,8 @@ export class AtmosphereFx {
       this.positions[i * 3] += this.vel[i].x * dt;
       this.positions[i * 3 + 1] += this.vel[i].y * dt;
       this.positions[i * 3 + 2] += this.vel[i].z * dt;
-      if (this.positions[i * 3 + 1] > 10) this.positions[i * 3 + 1] = 0.2;
+      const rise = this.positions[i * 3 + 1] - origin.y;
+      if (rise > 10 || rise < -4) this.positions[i * 3 + 1] = origin.y + Math.random() * 8;
       const dx = this.positions[i * 3] - origin.x;
       const dz = this.positions[i * 3 + 2] - origin.z;
       if (dx * dx + dz * dz > 50 * 50) {

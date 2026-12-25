@@ -55,6 +55,13 @@
 	<array>
 		<string>_streetrush._tcp</string>
 	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<true/>
+	</dict>
 	<key>NSMotionUsageDescription</key>
 	<string>Tilt controls use device orientation while racing.</string>
 	<key>UILaunchStoryboardName</key>

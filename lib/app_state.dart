@@ -50,6 +50,12 @@ class GameController extends StateNotifier<GameState> {
     }
   }
 
+  Future<void> retryBoot() {
+    ref.invalidate(catalogProvider);
+    state = GameState();
+    return boot();
+  }
+
   Future<void> persist() async {
     final save = state.save;
     if (save == null) return;
@@ -77,16 +83,35 @@ class GameController extends StateNotifier<GameState> {
     return ok;
   }
 
-  Future<bool> buyUpgrade(String categoryId) async {
-    final ok = career!.buyUpgrade(state.save!, state.save!.activeCarId, categoryId);
+  Future<bool> buyUpgrade(String carId, String categoryId) async {
+    final ok = career!.buyUpgrade(state.save!, carId, categoryId);
     if (ok) await persist();
     return ok;
   }
 
-  Future<void> setCustomization(String key, String value) async {
+  Future<void> setCustomization(String carId, String key, String value) async {
     final save = state.save!;
-    save.customization.putIfAbsent(save.activeCarId, () => {});
-    save.customization[save.activeCarId]![key] = value;
+    if (!save.ownedCarIds.contains(carId)) return;
+    save.customization.putIfAbsent(carId, () => {})[key] = value;
+    await persist();
+  }
+
+  /// Fits a wheel, spoiler or body kit, buying it first when needed.
+  Future<bool> equipPart(String carId, String kind, String id) async {
+    final ok = career!.equipPart(state.save!, carId, kind, id);
+    if (ok) await persist();
+    return ok;
+  }
+
+  Future<List<String>> collectToken(String id) async {
+    final messages = career!.collectToken(state.save!, id);
+    await persist();
+    return messages;
+  }
+
+  Future<void> addFreeDrive(double meters) async {
+    if (meters <= 0) return;
+    career!.addFreeDrive(state.save!, meters);
     await persist();
   }
 

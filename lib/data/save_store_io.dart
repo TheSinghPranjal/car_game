@@ -30,9 +30,7 @@ class FileSaveStore implements SaveStore {
     final file = await _file(key);
     final tmp = File('${file.path}.tmp');
     await tmp.writeAsString(value, flush: true);
-    if (await file.exists()) {
-      await file.delete();
-    }
+    // Renaming replaces the old save in one step, so there is never a moment without one.
     await tmp.rename(file.path);
   }
 

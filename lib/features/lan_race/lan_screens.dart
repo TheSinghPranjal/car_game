@@ -10,33 +10,65 @@ import '../../data/lan_race/lan_discovery.dart';
 import '../../data/lan_race/lan_host_server.dart';
 import '../../data/lan_race/lan_protocol.dart';
 import '../../domain/lan_race/lan_lobby.dart';
-import '../race_screen.dart';
+import '../../app/theme.dart';
+import '../../ui/art.dart';
+import '../../ui/kit.dart';
+import '../race/race_screen.dart';
 
 class LanHubScreen extends StatelessWidget {
   const LanHubScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Friends Race')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text(
-            'This lobby is separate from career. Turn on a mobile hotspot, let friends join that hotspot, then host or join here. Same maps and graphics as the main game.',
+    Widget card(IconData icon, String title, String text, String action, Widget page) => Expanded(
+          child: Panel(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [Icon(icon, size: 36, color: Rush.electric), const SizedBox(height: 10), Text(title, style: Rush.title), const SizedBox(height: 6), Text(text, style: Rush.body)],
+                    ),
+                  ),
+                ),
+                RushButton(action, expand: true, onPressed: () => open(context, page)),
+              ],
+            ),
           ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LanHostScreen())),
-            child: const Text('HOST RACE'),
-          ),
-          const SizedBox(height: 10),
-          FilledButton(
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LanJoinScreen())),
-            child: const Text('JOIN FRIEND'),
-          ),
-        ],
+        );
+    return RushPage(
+      title: 'Friends race',
+      showWallet: false,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            card(Icons.wifi_tethering, 'Host', 'Turn on your hotspot, or share a Wi-Fi network. You choose the city and start the race.', 'Host a race', const LanHostScreen()),
+            const SizedBox(width: 12),
+            card(Icons.login, 'Join', 'Connect to your friend\'s hotspot or Wi-Fi first. Their race then shows up by itself.', 'Join a race', const LanJoinScreen()),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+/// Racers in a lobby, with their cars.
+class _Racers extends StatelessWidget {
+  const _Racers(this.lobby, this.nameOf);
+  final LanLobby lobby;
+  final String Function(String carId) nameOf;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final p in lobby.players) InfoRow(title: p.name, subtitle: nameOf(p.carId), leading: SizedBox(width: 78, height: 40, child: CarArt(p.carId, stock: true))),
+      ],
     );
   }
 }
@@ -75,11 +107,17 @@ class _LanHostScreenState extends ConsumerState<LanHostScreen> {
       _sub = server.lobbyStream.listen((value) {
         if (mounted) setState(() => _lobby = value);
       });
+      if (!mounted) {
+        await server.stop();
+        return;
+      }
       setState(() {
         _server = server;
         _lobby = lobby;
       });
     } catch (e) {
+      await server.stop();
+      if (!mounted) return;
       setState(() => _error = e is UnsupportedError
           ? 'Hosting needs the Android or iOS app. Turn on a mobile hotspot, then host from that phone.'
           : 'Could not start the local race server. Check the hotspot connection and try again.');
@@ -93,88 +131,93 @@ class _LanHostScreenState extends ConsumerState<LanHostScreen> {
     super.dispose();
   }
 
+  Future<void> _start(LanLobby lobby) async {
+    await _server?.broadcastStart();
+    if (!mounted) return;
+    await open<void>(
+      context,
+      RaceScreen(
+        mode: 'lan',
+        cityId: lobby.cityId,
+        trackId: lobby.trackId,
+        timeOfDay: lobby.timeOfDay,
+        lanUrl: 'ws://127.0.0.1:${LanProtocol.wsPort}',
+        lanPlayerId: 'host',
+        lanPeers: List.of(lobby.players),
+      ),
+    );
+    if (mounted) _server?.endRace();
+  }
+
+  void _change(void Function() edit) {
+    setState(edit);
+    _server?.updateLobby();
+  }
+
   @override
   Widget build(BuildContext context) {
     final catalog = ref.watch(gameProvider).catalog!;
     final lobby = _lobby;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Host Friends Race')),
-      body: lobby == null
-          ? Center(
-              child: _error == null
-                  ? const CircularProgressIndicator()
-                  : Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)),
-            )
-          : ListView(
-              padding: const EdgeInsets.all(16),
+    if (lobby == null) {
+      return RushPage(
+        title: 'Host a race',
+        showWallet: false,
+        child: Center(child: _error == null ? const CircularProgressIndicator() : Text(_error!, style: Rush.body, textAlign: TextAlign.center)),
+      );
+    }
+    final tracks = catalog.tracks.where((t) => t.cityId == lobby.cityId).toList();
+    return RushPage(
+      title: 'Host a race',
+      showWallet: false,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 3,
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: 14),
               children: [
-                Text('Hotspot host: ${_server?.hostAddress ?? 'enable hotspot, then share this phone IP'}'),
-                Text('Port ${LanProtocol.wsPort}  ·  ${lobby.players.length}/${lobby.maxPlayers} racers'),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: lobby.cityId,
-                  decoration: const InputDecoration(labelText: 'City'),
-                  items: catalog.cities.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))).toList(),
-                  onChanged: (v) {
-                    if (v == null) return;
+                const Text('City', style: Rush.strong),
+                const SizedBox(height: 6),
+                Choices<String>(
+                  options: {for (final c in catalog.cities) c.id: c.name},
+                  value: lobby.cityId,
+                  onChanged: (v) => _change(() {
                     lobby.cityId = v;
                     lobby.trackId = catalog.tracks.firstWhere((t) => t.cityId == v).id;
-                    _server?.updateLobby();
-                    setState(() {});
-                  },
+                  }),
                 ),
-                DropdownButtonFormField<String>(
-                  key: ValueKey('${lobby.cityId}-${lobby.trackId}'),
-                  initialValue: lobby.trackId,
-                  decoration: const InputDecoration(labelText: 'Map'),
-                  items: catalog.tracks
-                      .where((t) => t.cityId == lobby.cityId)
-                      .map((t) => DropdownMenuItem(value: t.id, child: Text(t.name)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v == null) return;
-                    lobby.trackId = v;
-                    _server?.updateLobby();
-                    setState(() {});
-                  },
-                ),
-                DropdownButtonFormField<String>(
-                  initialValue: lobby.timeOfDay,
-                  decoration: const InputDecoration(labelText: 'Time of day'),
-                  items: ['day', 'noon', 'evening', 'night'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-                  onChanged: (v) {
-                    lobby.timeOfDay = v ?? 'evening';
-                    _server?.updateLobby();
-                    setState(() {});
-                  },
-                ),
-                const SizedBox(height: 8),
-                ...lobby.players.map((p) => ListTile(title: Text(p.name), subtitle: Text(p.carId))),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: () async {
-                    await _server?.broadcastStart();
-                    if (!context.mounted) return;
-                    final host = _server?.hostAddress ?? '127.0.0.1';
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => RaceScreen(
-                          mode: 'lan',
-                          cityId: lobby.cityId,
-                          trackId: lobby.trackId,
-                          timeOfDay: lobby.timeOfDay,
-                          lanUrl: 'ws://$host:${LanProtocol.wsPort}',
-                          lanPlayerId: 'host',
-                          lanPeers: lobby.players,
-                        ),
-                      ),
-                    );
-                  },
-                  child: const Text('START RACE'),
-                ),
+                const SizedBox(height: 14),
+                const Text('Track', style: Rush.strong),
+                const SizedBox(height: 6),
+                Choices<String>(options: {for (final t in tracks) t.id: t.name}, value: lobby.trackId, onChanged: (v) => _change(() => lobby.trackId = v)),
+                SizedBox(height: 130, child: TrackMap(catalog.track(lobby.trackId))),
+                const Text('Time of day', style: Rush.strong),
+                const SizedBox(height: 6),
+                Choices<String>(options: timeNames, value: lobby.timeOfDay, onChanged: (v) => _change(() => lobby.timeOfDay = v)),
               ],
             ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            flex: 2,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${lobby.players.length} of ${lobby.maxPlayers} racers', style: Rush.title),
+                Text(
+                  _server?.hostAddress == null ? 'Turn on your hotspot so friends can find you.' : 'Friends who cannot see you can type ${_server!.hostAddress}',
+                  style: Rush.small,
+                ),
+                const SizedBox(height: 10),
+                Expanded(child: SingleChildScrollView(child: _Racers(lobby, (id) => catalog.car(id).name))),
+                RushButton('Start race', large: true, expand: true, onPressed: () => _start(lobby)),
+                const SizedBox(height: 14),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -195,6 +238,9 @@ class _LanJoinScreenState extends ConsumerState<LanJoinScreen> {
   StreamSubscription? _hostSub;
   StreamSubscription? _lobbySub;
   StreamSubscription? _startSub;
+  StreamSubscription? _endSub;
+  String? _notice;
+  bool _joining = false;
 
   @override
   void initState() {
@@ -210,6 +256,7 @@ class _LanJoinScreenState extends ConsumerState<LanJoinScreen> {
     _hostSub?.cancel();
     _lobbySub?.cancel();
     _startSub?.cancel();
+    _endSub?.cancel();
     _discovery.stop();
     _client?.close();
     _ip.dispose();
@@ -218,11 +265,50 @@ class _LanJoinScreenState extends ConsumerState<LanJoinScreen> {
 
   Future<void> _join(String host, int port) async {
     final save = ref.read(gameProvider).save!;
+    if (_joining || host.isEmpty) return;
+    setState(() {
+      _joining = true;
+      _notice = null;
+      _lobby = null;
+    });
+    // One lobby at a time.
+    _lobbySub?.cancel();
+    _startSub?.cancel();
+    _endSub?.cancel();
+    _client?.close();
+    _client = null;
     final client = LanClient();
-    await client.connect(host, port);
+    try {
+      await client.connect(host, port);
+    } catch (_) {
+      unawaited(client.close());
+      if (!mounted) return;
+      setState(() {
+        _joining = false;
+        _notice = 'No race found at $host. Check that both phones are on the same hotspot.';
+      });
+      return;
+    }
+    if (!mounted) {
+      unawaited(client.close());
+      return;
+    }
+    _endSub = client.endStream.listen((reason) {
+      if (!mounted) return;
+      setState(() {
+        _lobby = null;
+        _notice = switch (reason) {
+          'full' => 'That lobby is full.',
+          'started' => 'That race has already started. Join again when it ends.',
+          _ => 'The host closed the lobby.',
+        };
+      });
+    });
     _playerId = 'p-${DateTime.now().millisecondsSinceEpoch}';
-    client.join(LanPlayer(id: _playerId!, name: save.profileName, carId: save.activeCarId));
-    _lobbySub = client.lobbyStream.listen((lobby) => setState(() => _lobby = lobby));
+    _lobbySub = client.lobbyStream.listen((lobby) {
+      // The host greets every connection with its lobby; show it once we are in it.
+      if (mounted && lobby.players.any((p) => p.id == _playerId)) setState(() => _lobby = lobby);
+    });
     _startSub = client.startStream.listen((lobby) {
       if (!mounted) return;
       Navigator.push(
@@ -240,34 +326,83 @@ class _LanJoinScreenState extends ConsumerState<LanJoinScreen> {
         ),
       );
     });
-    setState(() => _client = client);
+    client.join(LanPlayer(id: _playerId!, name: save.profileName, carId: save.activeCarId));
+    setState(() {
+      _client = client;
+      _joining = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Join Friends Race')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text('Connect this phone to the host hotspot, then join a discovered host or type the host IP.'),
-          if (kIsWeb) const Text('LAN hosting and discovery need the mobile app. You can still type a host IP if a server is reachable.'),
-          TextField(controller: _ip, decoration: const InputDecoration(labelText: 'Host IP')),
-          FilledButton(
-            onPressed: () => _join(_ip.text.trim(), LanProtocol.wsPort),
-            child: const Text('JOIN IP'),
-          ),
-          const SizedBox(height: 12),
-          ..._hosts.values.map(
-            (h) => ListTile(
-              title: Text(h.hostName),
-              subtitle: Text('${h.address}  ${h.players}/${h.maxPlayers}'),
-              onTap: () => _join(h.address, h.port),
+    final catalog = ref.watch(gameProvider).catalog!;
+    final lobby = _lobby;
+    return RushPage(
+      title: 'Join a race',
+      showWallet: false,
+      child: lobby != null
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Column(
+                    children: [
+                      Expanded(child: TrackMap(catalog.track(lobby.trackId))),
+                      Text('${catalog.track(lobby.trackId).name}, ${catalog.city(lobby.cityId).name}', style: Rush.strong),
+                      Text('Waiting for ${lobby.hostName} to start', style: Rush.small),
+                      const SizedBox(height: 14),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(child: SingleChildScrollView(child: _Racers(lobby, (id) => catalog.car(id).name))),
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: ListView(
+                    children: [
+                      const Text('Races nearby', style: Rush.title),
+                      const SizedBox(height: 8),
+                      if (_hosts.isEmpty)
+                        const Text(
+                          kIsWeb ? 'Finding races by itself needs the phone app. Type the host address instead.' : 'Looking… Make sure you are on the same hotspot or Wi-Fi as the host.',
+                          style: Rush.body,
+                        ),
+                      for (final h in _hosts.values)
+                        InfoRow(
+                          title: h.hostName,
+                          subtitle: '${h.players} of ${h.maxPlayers} racers',
+                          leading: const Icon(Icons.wifi_tethering, color: Rush.electric),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: _joining ? null : () => _join(h.address, h.port),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TextField(
+                          controller: _ip,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: const InputDecoration(labelText: 'Host address', hintText: '192.168.43.1'),
+                          onSubmitted: (v) => _join(v.trim(), LanProtocol.wsPort),
+                        ),
+                        const SizedBox(height: 12),
+                        RushButton(_joining ? 'Joining…' : 'Join', onPressed: _joining ? null : () => _join(_ip.text.trim(), LanProtocol.wsPort)),
+                        if (_notice != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_notice!, style: Rush.body.copyWith(color: Rush.amber))),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-          if (_lobby != null) Text('Lobby: ${_lobby!.players.length}/${_lobby!.maxPlayers} · ${_lobby!.cityId}'),
-        ],
-      ),
     );
   }
 }

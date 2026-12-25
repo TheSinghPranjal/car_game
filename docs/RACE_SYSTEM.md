@@ -29,7 +29,7 @@ Illegal transitions are ignored and logged.
 | Sprint | First across finish, point-to-point |
 | Circuit | Complete N laps, best position |
 | Time Trial | Solo; medal by time |
-| Drift Challenge | Score = slip angle × speed × duration; medal thresholds |
+| Drift Challenge | Slip angle × speed × time, times a combo of up to 4 for long slides. A hit drops the unbanked combo. Medals at 6,500 / 4,000 / 2,000 |
 | Checkpoint | Hit ordered gates before timer expires |
 | Elimination | Last place removed every interval until one remains |
 | Rival Duel | Beat a named rival; 1–2 opponents |

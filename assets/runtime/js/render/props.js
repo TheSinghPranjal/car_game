@@ -1,10 +1,6 @@
 import * as THREE from "three";
 import { MeshBatch } from "./geo.js";
-import { getMaterial, signUv, surfaceEnv } from "./surfaces.js";
-
-function envOf(options = {}) {
-  return surfaceEnv(options);
-}
+import { getMaterial, signUv } from "./surfaces.js";
 
 function finish(batch) {
   const group = batch.build();
@@ -17,13 +13,12 @@ function finish(batch) {
   return group;
 }
 
-export function buildCheckpointGate(roadWidth, options = {}) {
-  const env = envOf(options);
+export function buildCheckpointGate(roadWidth) {
   const batch = new MeshBatch();
-  const metal = getMaterial("metal", env);
-  const trim = getMaterial("trim", env);
-  const sign = getMaterial("sign", env);
-  const glow = getMaterial("glow", env);
+  const metal = getMaterial("metal");
+  const trim = getMaterial("trim");
+  const sign = getMaterial("sign");
+  const glow = getMaterial("glow");
   const half = roadWidth * 0.5 + 1.15;
   for (const side of [-1, 1]) {
     batch.box(trim, side * half, 0, 0, 0.28, 5.4, 0.28, 0x2c333a);
@@ -38,13 +33,13 @@ export function buildCheckpointGate(roadWidth, options = {}) {
   return finish(batch);
 }
 
-export function buildStartGantry(roadWidth, options = {}) {
-  const env = envOf(options);
+/** `approach` faces drivers coming up to the line, `exit` faces back down the road. */
+export function buildStartGantry(roadWidth, approach = "startFinish", exit = "startFinish") {
   const batch = new MeshBatch();
-  const metal = getMaterial("metal", env);
-  const trim = getMaterial("trim", env);
-  const sign = getMaterial("sign", env);
-  const glow = getMaterial("glow", env);
+  const metal = getMaterial("metal");
+  const trim = getMaterial("trim");
+  const sign = getMaterial("sign");
+  const glow = getMaterial("glow");
   const half = roadWidth * 0.5 + 1.35;
   for (const side of [-1, 1]) {
     batch.box(trim, side * half, 0, 0, 0.55, 6.6, 0.55, 0x3a4148);
@@ -54,20 +49,19 @@ export function buildStartGantry(roadWidth, options = {}) {
   batch.box(metal, 0, 6.35, 0, half * 2 + 0.7, 0.28, 0.4, 0x5c646c);
   batch.box(trim, 0, 5.55, 0.04, roadWidth * 0.92, 0.95, 0.1, 0x151a20);
   const sw = roadWidth * 0.82;
-  batch.quad(sign, [-sw / 2, 5.62, 0.12], [sw / 2, 5.62, 0.12], [sw / 2, 6.38, 0.12], [-sw / 2, 6.38, 0.12], signUv("start"));
-  batch.quad(sign, [sw / 2, 5.62, -0.12], [-sw / 2, 5.62, -0.12], [-sw / 2, 6.38, -0.12], [sw / 2, 6.38, -0.12], signUv("finish"));
+  batch.quad(sign, [-sw / 2, 5.62, 0.12], [sw / 2, 5.62, 0.12], [sw / 2, 6.38, 0.12], [-sw / 2, 6.38, 0.12], signUv(exit));
+  batch.quad(sign, [sw / 2, 5.62, -0.12], [-sw / 2, 5.62, -0.12], [-sw / 2, 6.38, -0.12], [sw / 2, 6.38, -0.12], signUv(approach));
   for (let i = -2; i <= 2; i++) {
     batch.box(glow, i * 1.15, 6.42, 0.22, 0.28, 0.12, 0.12, i === 0 ? 0x3dff7a : 0xffd27a);
   }
   return finish(batch);
 }
 
-export function buildBarrierRun(points, theme, options = {}) {
-  const env = envOf(options);
+export function buildBarrierRun(points, theme) {
   const batch = new MeshBatch();
-  const barrier = getMaterial("barrier", env);
-  const trim = getMaterial("trim", env);
-  const metal = getMaterial("metal", env);
+  const barrier = getMaterial("barrier");
+  const trim = getMaterial("trim");
+  const metal = getMaterial("metal");
   const kind = theme === "desert" || theme === "canyon" ? "post" : theme === "alpine" || theme === "countryside" ? "rail" : theme === "industrial" || theme === "port" ? "wall" : "jersey";
 
   for (let i = 0; i < points.length - 1; i++) {
@@ -98,29 +92,27 @@ export function buildBarrierRun(points, theme, options = {}) {
       batch.push(mx, my, mz, yaw);
       batch.box(barrier, 0, 0, 0, 0.46, 0.82, len + 0.05, 0xb7b1a6);
       batch.box(trim, 0, 0.82, 0, 0.28, 0.1, len + 0.05, 0x8d8880);
-      if (i % 3 === 0) batch.box(getMaterial("glow", env), 0, 0.58, 0.24, 0.12, 0.08, 0.04, 0xffcc66);
+      if (i % 3 === 0) batch.box(getMaterial("glow"), 0, 0.58, 0.24, 0.12, 0.08, 0.04, 0xffcc66);
       batch.pop();
     }
   }
   return finish(batch);
 }
 
-export function buildRoadSign(kind, options = {}) {
-  const env = envOf(options);
+export function buildRoadSign(kind) {
   const batch = new MeshBatch();
-  const metal = getMaterial("metal", env);
-  const sign = getMaterial("sign", env);
+  const metal = getMaterial("metal");
+  const sign = getMaterial("sign");
   batch.cylinder(metal, 0, 0, 0, 0.05, 0.045, 2.5, 6, 0x6d757e);
   const name = kind === "bend" ? "bend" : kind === "hazard" ? "hazard" : "chevron";
   batch.quad(sign, [-0.38, 2.05, 0.04], [0.38, 2.05, 0.04], [0.38, 2.81, 0.04], [-0.38, 2.81, 0.04], signUv(name));
   return finish(batch);
 }
 
-export function buildBollard(options = {}) {
-  const env = envOf(options);
+export function buildBollard() {
   const batch = new MeshBatch();
-  const trim = getMaterial("trim", env);
-  const glow = getMaterial("glow", env);
+  const trim = getMaterial("trim");
+  const glow = getMaterial("glow");
   batch.cylinder(trim, 0, 0, 0, 0.11, 0.09, 0.95, 8, 0x2f353b);
   batch.cylinder(glow, 0, 0.72, 0, 0.1, 0.1, 0.08, 8, 0xffd27a);
   return finish(batch);

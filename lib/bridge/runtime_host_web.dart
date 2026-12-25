@@ -18,40 +18,54 @@ class RuntimeHost extends StatefulWidget {
 class _RuntimeHostState extends State<RuntimeHost> {
   static int _seq = 0;
   late final String _viewType;
+  late final JSFunction _listener;
+  web.HTMLIFrameElement? _iframe;
 
   @override
   void initState() {
     super.initState();
     _viewType = 'street-rush-runtime-${_seq++}';
+    _listener = ((web.Event event) {
+      final message = event as web.MessageEvent;
+      // Only this screen's runtime may report results.
+      if (!mounted || _iframe == null || message.source != _iframe!.contentWindow) return;
+      final parsed = SessionMessage.parse(message.data.dartify());
+      if (parsed == null) return;
+      if (parsed.type == 'session.ready') {
+        _iframe!.focus();
+        widget.onReady(_send);
+      }
+      widget.onMessage(parsed);
+    }).toJS;
+    web.window.addEventListener('message', _listener);
     ui_web.platformViewRegistry.registerViewFactory(_viewType, (int id) {
       final iframe = web.HTMLIFrameElement()
         ..src = 'assets/assets/runtime/index.html'
         ..style.border = 'none'
         ..style.width = '100%'
         ..style.height = '100%'
-        ..allow = 'autoplay; fullscreen';
-      web.window.addEventListener(
-        'message',
-        (web.Event event) {
-          final message = event as web.MessageEvent;
-          final parsed = SessionMessage.parse(message.data.dartify());
-          if (parsed != null) widget.onMessage(parsed);
-        }.toJS,
-      );
-      iframe.addEventListener(
-        'load',
-        (web.Event _) {
-          widget.onReady((msg) {
-            iframe.contentWindow?.postMessage(msg.toJson().jsify(), '*'.toJS);
-          });
-        }.toJS,
-      );
+        ..allow = 'autoplay; fullscreen; accelerometer; gyroscope';
+      _iframe = iframe;
       return iframe;
     });
   }
 
+  void _send(SessionMessage message) {
+    _iframe?.contentWindow?.postMessage(message.toJson().jsify(), web.window.location.origin.toJS);
+  }
+
+  @override
+  void dispose() {
+    web.window.removeEventListener('message', _listener);
+    // Unload the page so its render loop and audio stop with the screen.
+    _iframe?.src = 'about:blank';
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    // An iframe takes every click above it, so step aside while a dialog is open.
+    _iframe?.style.pointerEvents = (ModalRoute.isCurrentOf(context) ?? true) ? 'auto' : 'none';
     return HtmlElementView(viewType: _viewType);
   }
 }

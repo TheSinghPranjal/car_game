@@ -24,16 +24,18 @@ Anti-double-purchase: the buy action is disabled while a transaction is in fligh
 ## Garage
 
 - Collection grid of 24 cars.
-- Showroom preview (runtime orbit camera).
+- Live 3D showroom.
 - Select active car.
 - Upgrade shop.
-- Customization: paint, wheels, spoiler, bumpers, skirts, hood, body kit, decals, stripes, neon, tint, plate, lights.
+- Customization: paint, wheels, spoiler, body kit, window tint, neon, plate.
+
+Wheels, spoilers and body kits are bought once per car, then refitted free. Paint, tint, neon and plates are free. Parts fitted before this rule count as owned.
 
 Customization is visual except where JSON declares a tiny mass/aero delta (body kit, spoiler). Those deltas feed physics.
 
 ## Upgrades
 
-Seven categories, five levels. Cost rises per level. Each level changes the physics config used at race launch.
+Seven categories, five levels. Cost rises per level. Each level changes the physics config used at race launch. Level 3 needs Street Driver, level 4 Amateur Racer, level 5 Skilled Racer (`levelRanks` in `upgrades.json`). Garage figures come from `lib/domain/performance.dart`, which runs the race's straight-line physics.
 
 ## Save format (version 1)
 

@@ -168,16 +168,24 @@ class CityDef {
 }
 
 class TrackDef {
-  TrackDef({required this.id, required this.cityId, required this.name, required this.kind});
+  TrackDef({required this.id, required this.cityId, required this.name, required this.kind, this.points = const [], this.closed = false});
   final String id;
   final String cityId;
   final String name;
   final String kind;
+  /// Route corners as (x, z) metres.
+  final List<(double, double)> points;
+  final bool closed;
   factory TrackDef.fromJson(Map<String, dynamic> j) => TrackDef(
         id: j['id'] as String,
         cityId: j['cityId'] as String,
         name: j['name'] as String,
         kind: j['kind'] as String,
+        closed: (j['spline'] as Map?)?['closed'] == true,
+        points: [
+          for (final p in ((j['spline'] as Map?)?['points'] as List? ?? const []))
+            (((p as List)[0] as num).toDouble(), (p[2] as num).toDouble()),
+        ],
       );
 }
 

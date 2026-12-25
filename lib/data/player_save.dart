@@ -19,8 +19,10 @@ class PlayerSave {
     required this.collectibles,
     required this.wins,
     required this.freeDriveMeters,
+    this.racesFinished = 0,
+    List<String>? ownedParts,
     this.recovered = false,
-  });
+  }) : ownedParts = ownedParts ?? [];
 
   int version;
   String profileName;
@@ -40,7 +42,11 @@ class PlayerSave {
   Map<String, dynamic> settings;
   List<String> collectibles;
   int wins;
+  int racesFinished;
   double freeDriveMeters;
+
+  /// Bought customization parts, as `carId:kind:partId`.
+  List<String> ownedParts;
   bool recovered;
 
   factory PlayerSave.fresh() => PlayerSave(
@@ -73,14 +79,35 @@ class PlayerSave {
           'camera': 'chase',
           'transmission': 'auto',
           'timeOfDay': 'day',
+          'dayNightCycle': true,
+          'motionBlur': true,
           'maxLanPlayers': 6,
+          'units': 'kmh',
+          'hudScale': 1.0,
+          'cameraDistance': 1.0,
         },
         collectibles: [],
         wins: 0,
         freeDriveMeters: 0,
       );
 
-  factory PlayerSave.fromJson(Map<String, dynamic> j) => PlayerSave(
+  factory PlayerSave.fromJson(Map<String, dynamic> j) {
+    final save = PlayerSave._parse(j);
+    // Parts fitted before parts had to be bought stay with their owner.
+    save.customization.forEach((car, look) {
+      for (final kind in partKinds) {
+        final id = look[kind];
+        if (id != null && !save.ownsPart(car, kind, id)) save.ownedParts.add('$car:$kind:$id');
+      }
+    });
+    return save;
+  }
+
+  static const partKinds = ['wheels', 'spoiler', 'kit'];
+
+  bool ownsPart(String car, String kind, String id) => ownedParts.contains('$car:$kind:$id');
+
+  factory PlayerSave._parse(Map<String, dynamic> j) => PlayerSave(
         version: j['version'] as int? ?? 1,
         profileName: j['profileName'] as String? ?? '',
         credits: j['credits'] as int? ?? 2500,
@@ -102,10 +129,12 @@ class PlayerSave {
         missions: Map<String, dynamic>.from(j['missions'] as Map? ?? {}),
         achievements: (j['achievements'] as List?)?.cast<String>() ?? [],
         claimedResultIds: (j['claimedResultIds'] as List?)?.cast<String>() ?? [],
-        settings: Map<String, dynamic>.from(j['settings'] as Map? ?? PlayerSave.fresh().settings),
+        settings: {...PlayerSave.fresh().settings, ...Map<String, dynamic>.from(j['settings'] as Map? ?? {})},
         collectibles: (j['collectibles'] as List?)?.cast<String>() ?? [],
         wins: j['wins'] as int? ?? 0,
+        racesFinished: j['racesFinished'] as int? ?? (j['raceRecords'] as Map? ?? {}).length,
         freeDriveMeters: (j['freeDriveMeters'] as num?)?.toDouble() ?? 0,
+        ownedParts: (j['ownedParts'] as List?)?.cast<String>().toList(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -127,7 +156,9 @@ class PlayerSave {
         'settings': settings,
         'collectibles': collectibles,
         'wins': wins,
+        'racesFinished': racesFinished,
         'freeDriveMeters': freeDriveMeters,
+        'ownedParts': ownedParts,
       };
 
   Map<String, int> upgradesFor(String carId) => upgrades[carId] ?? {};

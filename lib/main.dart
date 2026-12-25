@@ -2,8 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'core/theme.dart';
-import 'features/screens.dart';
+import 'app/theme.dart';
+import 'features/onboarding/onboarding.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,7 +23,7 @@ class StreetRushApp extends StatelessWidget {
     return MaterialApp(
       title: 'STREET RUSH 3D',
       debugShowCheckedModeBanner: false,
-      theme: RushTheme.dark(),
+      theme: Rush.theme(),
       home: const SplashScreen(),
     );
   }

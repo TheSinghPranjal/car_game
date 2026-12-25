@@ -36,4 +36,6 @@ flutter:
     - assets/runtime/vendor/addons/shaders/
     - assets/runtime/vendor/addons/objects/
     - assets/runtime/vendor/addons/math/
+    - assets/images/cars/
+    - assets/images/cities/
     - assets/branding/

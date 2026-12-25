@@ -1,457 +1,500 @@
 import * as THREE from "three";
-import { heightAt, mulberry32, hashString, Spline } from "./math.js";
-import { buildBuilding } from "./meshes.js";
-import { TIME_PRESETS } from "./render/lighting.js";
+import { heightAt, mulberry32, hashString, lerp, smoothstep, LAKES, Spline } from "./math.js";
+import { roadProfile } from "./road_profile.js";
+import { gateDistance, makeCourse } from "./race.js";
 import { StreetLighting } from "./render/lighting.js";
-import { buildCactus, buildFractalTree, buildRock } from "./render/foliage.js";
-import { makeAsphaltMaps, makeGroundMaps } from "./render/textures.js";
+import { foliageParts } from "./render/foliage.js";
+import { makeGroundMaps } from "./render/textures.js";
 import { buildFlowWater, updateWater } from "./render/water.js";
-import { districtColor, layoutFor, lotsInChunk, onCityStreet, secondarySegments } from "./city_layout.js";
+import { layoutFor, lotsInChunk, onCityStreet, secondarySegments } from "./city_layout.js";
 import { buildBarrierRun, buildBollard, buildCheckpointGate, buildRoadSign, buildStartGantry } from "./render/props.js";
+import { Instancer, mergeStatic, partsOf } from "./render/geo.js";
+import { getMaterial, updateSurfaces } from "./render/surfaces.js";
+import { ModularDistrict } from "./render/modular.js";
+import { buildGarage } from "./render/architecture.js";
+import { IrradianceVolume, installSurfaceShading } from "./render/gi.js";
+import { laneLoop, trackLanes } from "./traffic.js";
 
 const PRESET = {
-  low: { chunk: 2, segs: 10, shadows: false, traffic: 4, particles: 40 },
-  medium: { chunk: 3, segs: 14, shadows: false, traffic: 8, particles: 80 },
-  high: { chunk: 4, segs: 18, shadows: true, traffic: 12, particles: 140 },
-  ultra: { chunk: 5, segs: 22, shadows: true, traffic: 16, particles: 200 },
+  low: { chunk: 2, segs: 12, shadows: false, traffic: 4, crowd: 24, particles: 40, detail: false },
+  medium: { chunk: 3, segs: 16, shadows: false, traffic: 8, crowd: 60, particles: 80, detail: false },
+  high: { chunk: 4, segs: 20, shadows: true, traffic: 12, crowd: 140, particles: 140, detail: true },
+  ultra: { chunk: 5, segs: 24, shadows: true, traffic: 18, crowd: 220, particles: 200, detail: true },
 };
+
+const CHUNK = 128;
+const ROAD_LIFT = 0.22;
+const WALK_LIFT = 0.16;
+const STREET_LIFT = 0.2;
+/** Barrier face, measured from the edge of the carriageway. */
+const BARRIER = 1.55;
 
 export function presetConfig(name) {
   return PRESET[name] || PRESET.high;
 }
 
+const partsFromGroup = (group) => group.children.map((m) => ({ geometry: m.geometry, material: m.material, castShadow: m.castShadow }));
+
 export class World {
-  constructor(scene, city, track, graphicsPreset, renderer, timeOfDay = "day") {
+  constructor(scene, { city, track, graphics = "high", renderer, timeOfDay = "day", cycle = true, laps = 1, carCount = 1, open = false }) {
+    installSurfaceShading();
     this.scene = scene;
     this.city = city;
     this.track = track;
-    this.preset = presetConfig(graphicsPreset);
-    this.renderer = renderer;
-    this.timeOfDay = timeOfDay;
+    this.graphics = graphics in PRESET ? graphics : "high";
+    this.preset = presetConfig(graphics);
+    this.open = open;
     this.spline = new Spline(track.spline.points, track.spline.closed);
+    this.course = makeCourse(this.spline, laps, carCount);
     this.chunks = new Map();
     this.root = new THREE.Group();
     scene.add(this.root);
     this.roadWidth = city.roadWidth || 12;
+    this.half = this.roadWidth / 2;
+    /** Furthest a car's centre may sit from the centreline before its flank meets the barrier. */
+    this.trackLimit = this.half + BARRIER - 0.3 - 0.95;
+    this.surface = track.surface || city.defaultSurface || "asphalt";
     this.rand = mulberry32(hashString(city.id + track.id));
-    this.gates = [];
-    this.asphalt = makeAsphaltMaps();
-    this.groundMaps = makeGroundMaps(city.ground);
-    this._buildSky();
+    this.boxes = [];
+    this.lanes = [];
+    this.tokens = [];
+    this.lighting = new StreetLighting(scene, renderer, this.preset, this.graphics, timeOfDay, cycle);
+    this.groundMat = new THREE.MeshStandardMaterial({ color: ["coastal_metro", "industrial", "port"].includes(city.theme) ? 0xb0b0b0 : 0xffffff, map: makeGroundMaps(city.ground).color, roughness: 1 });
+
+    this._buildProfile();
     this._buildRoad();
     this._buildCityStreets();
     this._buildGates();
     this._buildLandmarks();
+    this._buildDistrict();
     if (city.water) this._buildWater();
+    if (open) this.lanes = trackLanes(this.spline, this.roadWidth);
+
+    this.gi = new IrradianceVolume({
+      quality: this.graphics,
+      extent: 300,
+      heightAt: (x, z) => this.height(x, z),
+      boxes: this.boxes,
+      lamps: this.lighting.lamps,
+      groundColor: city.ground,
+      roadAt: (x, z) => this.spline.closest(x, z).distance < this.half || onCityStreet(city, x, z),
+    });
+    this.gi.bake(this.lighting.state);
+    this._syncSurfaces();
   }
 
-  height(x, z) {
-    return heightAt(this.city.height, x, z);
+  /* ------------------------------------------------------------ ground */
+
+  _buildProfile() {
+    const { profile, step } = roadProfile(this.spline, this.city.height);
+    this.profile = profile;
+    this.profileStep = step;
   }
 
-  surfaceAt(x, z) {
-    const c = this.spline.closest(x, z);
-    if (c.distance <= this.roadWidth * 0.55) {
-      return this.track.surface || this.city.defaultSurface || "asphalt";
-    }
+  roadHeight(along) {
+    const t = along / this.profileStep;
+    const i = Math.max(0, Math.min(this.profile.length - 2, Math.floor(t)));
+    return lerp(this.profile[i], this.profile[i + 1], Math.max(0, Math.min(1, t - i)));
+  }
+
+  /** Terrain surface: cut or filled to meet the road, then easing back to the natural land. */
+  height(x, z, hint = null) {
+    const c = this.spline.closest(x, z, hint);
+    return this._terrain(x, z, c);
+  }
+
+  _terrain(x, z, c) {
+    const flat = this.half + 9;
+    const land = heightAt(this.city.height, x, z);
+    if (c.distance > flat + 18) return land;
+    return lerp(this.roadHeight(c.along), land, smoothstep(flat, flat + 18, c.distance));
+  }
+
+  /** What a tyre or a shoe actually stands on. */
+  groundAt(x, z, hint = null) {
+    const c = this.spline.closest(x, z, hint);
+    if (c.distance <= this.half) return this.roadHeight(c.along) + ROAD_LIFT;
+    if (c.distance <= this.half + 2.3) return this.roadHeight(c.along) + WALK_LIFT;
+    const land = this._terrain(x, z, c);
+    const lake = LAKES[this.city.height];
+    if (lake && this.city.id === "frost_peak" && Math.hypot(x - lake.x, z - lake.z) < lake.radius) return Math.max(land, lake.level);
+    return onCityStreet(this.city, x, z) ? land + STREET_LIFT : land;
+  }
+
+  surfaceAt(x, z, hint = null) {
+    const c = this.spline.closest(x, z, hint);
+    if (c.distance <= this.roadWidth * 0.55) return this.surface;
     if (onCityStreet(this.city, x, z)) return this.city.defaultSurface || "asphalt";
-    if (this.city.id === "frost_peak" && Math.hypot(x, z) < 55) return "ice";
-    if (this.city.id === "green_hills" && Math.hypot(x + 20, z - 10) < 42) return "wet";
+    const lake = LAKES[this.city.height];
+    if (lake && Math.hypot(x - lake.x, z - lake.z) < lake.radius - 4) return this.city.id === "frost_peak" ? "ice" : "wet";
     return this.city.offroadSurface || "dirt";
   }
 
-  updateStreaming(x, z) {
-    const size = 128;
-    const cx = Math.floor(x / size);
-    const cz = Math.floor(z / size);
+  /* ------------------------------------------------------------ per frame */
+
+  update(dt, focus, camera) {
+    this.lighting.update(dt, focus, camera);
+    updateWater(this.water, dt, this.lighting.state);
+    if (this.lighting.cycle) {
+      this._syncSurfaces();
+      this.gi.update(this.lighting.state);
+    }
+    for (const t of this.tokens) if (t.mesh.visible) t.mesh.rotation.y += dt * 2.4;
+  }
+
+  _syncSurfaces() {
+    const s = this.lighting.state;
+    const lum = 0.2126 * s.skyBottom.r + 0.7152 * s.skyBottom.g + 0.0722 * s.skyBottom.b;
+    updateSurfaces(s.glow, Math.min(1, 0.1 + lum * 1.1));
+  }
+
+  /** Builds nearby terrain, at most `limit` tiles per call so driving never hitches. */
+  updateStreaming(x, z, limit = 1) {
+    const cx = Math.floor(x / CHUNK);
+    const cz = Math.floor(z / CHUNK);
     const r = this.preset.chunk;
-    const keep = new Set();
+    const missing = [];
     for (let ix = cx - r; ix <= cx + r; ix++) {
       for (let iz = cz - r; iz <= cz + r; iz++) {
-        const key = `${ix}:${iz}`;
-        keep.add(key);
-        if (!this.chunks.has(key)) this.chunks.set(key, this._buildChunk(ix, iz, size));
+        if (!this.chunks.has(`${ix}:${iz}`)) missing.push([ix, iz, Math.max(Math.abs(ix - cx), Math.abs(iz - cz))]);
       }
     }
+    missing.sort((a, b) => a[2] - b[2]);
+    for (const [ix, iz] of missing.slice(0, limit)) this.chunks.set(`${ix}:${iz}`, this._buildChunk(ix, iz));
     for (const [key, group] of this.chunks) {
-      if (!keep.has(key)) {
-        this.root.remove(group);
-        group.traverse((o) => {
-          if (o.geometry) o.geometry.dispose();
-        });
-        this.chunks.delete(key);
-      }
+      const [ix, iz] = key.split(":").map(Number);
+      if (Math.max(Math.abs(ix - cx), Math.abs(iz - cz)) <= r + 1) continue;
+      this.root.remove(group);
+      group.traverse((o) => {
+        if (o.isInstancedMesh) o.dispose();
+        else if (o.geometry) o.geometry.dispose();
+      });
+      this.chunks.delete(key);
     }
   }
 
-  _buildSky() {
-    this.lighting = new StreetLighting(this.scene, this.renderer, this.preset, this.timeOfDay);
-  }
-
-  update(dt, x, z) {
-    this.lighting.follow(x, z);
-    updateWater(this.water, dt);
-  }
-
-  _roadMaterial(surface) {
-    const color = surface === "ice" ? 0xd5e7f4 : surface === "sand" ? 0xb08958 : 0xffffff;
-    return new THREE.MeshStandardMaterial({
-      color,
-      map: surface === "ice" || surface === "sand" ? null : this.asphalt.color,
-      displacementMap: this.asphalt.displacement,
-      displacementScale: 0.04,
-      roughness: 0.78,
-      metalness: 0.08,
-      side: THREE.DoubleSide,
+  dispose() {
+    this.gi.dispose();
+    this.root.traverse((o) => {
+      if (o.isInstancedMesh) o.dispose();
+      if (o.geometry && !o.userData.sharedGeometry) o.geometry.dispose();
     });
+    this.groundMat.map.dispose();
+    this.groundMat.dispose();
   }
 
-  _ribbon(points, half, yLift, material) {
+  /* ------------------------------------------------------------ road */
+
+  /** points: [{x, z, tx, tz, y, d}] where y is the finished surface height and d the distance run. */
+  _ribbon(points, half, material) {
     const positions = [];
+    const uvs = [];
+    const colors = [];
     const indices = [];
-    for (let i = 0; i < points.length; i++) {
-      const p = points[i];
-      const nx = -p.tz;
-      const nz = p.tx;
-      const y = this.height(p.x, p.z) + yLift;
-      positions.push(p.x + nx * half, y, p.z + nz * half);
-      positions.push(p.x - nx * half, y, p.z - nz * half);
+    points.forEach((p, i) => {
+      for (const s of [1, -1]) {
+        positions.push(p.x - p.tz * half * s, p.y, p.z + p.tx * half * s);
+        uvs.push(s > 0 ? 1 : 0, p.d / 9);
+        colors.push(1, 1, 1);
+      }
       if (i < points.length - 1) {
         const a = i * 2;
         indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
       }
-    }
+    });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     geo.setIndex(indices);
     geo.computeVertexNormals();
+    if (geo.attributes.normal.getY(0) < 0) {
+      for (let i = 0; i < indices.length; i += 3) [indices[i + 1], indices[i + 2]] = [indices[i + 2], indices[i + 1]];
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+    }
     const mesh = new THREE.Mesh(geo, material);
     mesh.receiveShadow = true;
-    mesh.renderOrder = 1;
     return mesh;
   }
 
-  _sampleSpline(spline, step = 4) {
-    const pts = [];
-    const samples = Math.max(40, Math.floor(spline.length / step));
-    for (let i = 0; i <= samples; i++) {
-      pts.push(spline.sample((i / samples) * spline.length));
-    }
-    return pts;
+  _roadPoints(step = 4) {
+    const n = Math.max(40, Math.floor(this.spline.length / step));
+    return Array.from({ length: n + 1 }, (_, i) => {
+      const d = (i / n) * this.spline.length;
+      const p = this.spline.sample(d);
+      if (this.spline.closed && i === n) Object.assign(p, this.spline.sample(0));
+      // Mitre: average the directions either side so bends have no gaps or folds.
+      const a = this.spline.sample(d - 2);
+      const b = this.spline.sample(d + 2);
+      const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      return { ...p, tx: (b.x - a.x) / len, tz: (b.z - a.z) / len, d, h: this.roadHeight(d) };
+    });
   }
 
   _buildRoad() {
-    const pts = this._sampleSpline(this.spline, 4);
-    const half = this.roadWidth / 2;
-    const sidewalk = new THREE.MeshStandardMaterial({ color: 0x8b9098, roughness: 0.92 });
-    this.root.add(this._ribbon(pts, half + 2.3, 0.16, sidewalk));
-    this.root.add(this._ribbon(pts, half, 0.22, this._roadMaterial(this.track.surface)));
+    const pts = this._roadPoints();
+    this.roadPoints = pts;
+    const half = this.half;
+    this.root.add(this._ribbon(pts.map((p) => ({ ...p, y: p.h + WALK_LIFT })), half + 2.3, getMaterial("paving")));
+    this.root.add(this._ribbon(pts.map((p) => ({ ...p, y: p.h + ROAD_LIFT })), half, getMaterial(`road:${this.surface}`)));
 
-    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xf4f1e8 });
-    for (let i = 0; i < pts.length; i += 2) {
+    const props = new Instancer();
+    const lamp = partsOf((b) => {
+      b.cylinder(getMaterial("trim"), 0, 0, 0, 0.11, 0.07, 5.4, 8, 0x2a2e33);
+      b.box(getMaterial("trim"), 0.7, 5.32, 0, 1.6, 0.08, 0.1, 0x2a2e33);
+      b.box(getMaterial("trim"), 1.35, 5.2, 0, 0.7, 0.12, 0.28, 0x2a2e33);
+      b.box(getMaterial("glow"), 1.35, 5.14, 0, 0.6, 0.06, 0.22, 0xffd19a, { bottom: true });
+    });
+    const o = half + 1.95;
+    for (let i = 0; i < pts.length - 1; i += 7) {
       const p = pts[i];
-      const nx = -p.tz;
-      const nz = p.tx;
+      const side = (i / 7) % 2 ? 1 : -1;
+      const x = p.x - p.tz * side * o;
+      const z = p.z + p.tx * side * o;
+      const yaw = Math.atan2(p.tx, p.tz) + (side < 0 ? Math.PI : 0);
+      props.add(lamp, x, p.h, z, yaw);
+      this.lighting.addLamp(x + p.tz * side * 1.35, p.h + 4.8, z - p.tx * side * 1.35);
+    }
+
+    if (!this.open) {
       for (const side of [-1, 1]) {
-        const edge = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 2.2), edgeMat);
-        edge.position.set(p.x + nx * side * (half - 0.2), this.height(p.x, p.z) + 0.26, p.z + nz * side * (half - 0.2));
-        edge.rotation.y = p.heading;
-        this.root.add(edge);
+        const run = pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1).map((p) => ({ x: p.x - p.tz * side * (half + BARRIER), y: p.h, z: p.z + p.tx * side * (half + BARRIER) }));
+        this.root.add(buildBarrierRun(run, this.city.theme));
       }
     }
 
-    const lineMat = new THREE.MeshBasicMaterial({ color: 0xf0d060 });
-    for (let i = 0; i < pts.length; i += 3) {
-      const p = pts[i];
-      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 1.6), lineMat);
-      dash.position.set(p.x, this.height(p.x, p.z) + 0.28, p.z);
-      dash.rotation.y = p.heading;
-      this.root.add(dash);
-    }
-
-    const lampEvery = 8;
-    for (let i = 0; i < pts.length; i += lampEvery) {
-      const p = pts[i];
-      const nx = -p.tz;
-      const nz = p.tx;
-      this.lighting.addLantern(p.x + nx * (half + 1.4), this.height(p.x, p.z), p.z + nz * (half + 1.4));
-    }
-
-    this._buildBarriers(pts, half);
-    this._buildRoadSigns(pts, half);
-  }
-
-  _buildBarriers(pts, half) {
-    const options = { time: TIME_PRESETS[this.timeOfDay] || TIME_PRESETS.day };
-    for (const side of [-1, 1]) {
-      const run = [];
-      for (let i = 0; i < pts.length; i += 2) {
-        const p = pts[i];
-        const nx = -p.tz;
-        const nz = p.tx;
-        const x = p.x + nx * side * (half + 1.55);
-        const z = p.z + nz * side * (half + 1.55);
-        run.push({ x, y: this.height(x, z), z });
-      }
-      if (run.length >= 2) this.root.add(buildBarrierRun(run, this.city.theme, options));
-    }
-  }
-
-  _buildRoadSigns(pts, half) {
-    const options = { time: TIME_PRESETS[this.timeOfDay] || TIME_PRESETS.day };
+    const sign = partsFromGroup(buildRoadSign("bend"));
+    const bollard = partsFromGroup(buildBollard());
     for (let i = 6; i < pts.length - 6; i += 14) {
-      const prev = pts[i - 4];
-      const next = pts[i + 4];
-      const turn = Math.abs(Math.atan2(next.tx, next.tz) - Math.atan2(prev.tx, prev.tz));
+      const turn = Math.abs(Math.sin(Math.atan2(pts[i + 4].tx, pts[i + 4].tz) - Math.atan2(pts[i - 4].tx, pts[i - 4].tz)));
       const p = pts[i];
-      const nx = -p.tz;
-      const nz = p.tx;
-      const side = 1;
-      const x = p.x + nx * side * (half + 2.5);
-      const z = p.z + nz * side * (half + 2.5);
-      if (turn > 0.35) {
-        const sign = buildRoadSign("bend", options);
-        sign.position.set(x, this.height(x, z), z);
-        sign.rotation.y = p.heading;
-        this.root.add(sign);
-      } else if (i % 28 === 0) {
-        const bollard = buildBollard(options);
-        bollard.position.set(x, this.height(x, z), z);
-        this.root.add(bollard);
-      }
+      const x = p.x - p.tz * (half + 2.2);
+      const z = p.z + p.tx * (half + 2.2);
+      // The sign face looks along its local +z, so turn it back towards oncoming cars.
+      if (turn > 0.35) props.add(sign, x, p.h, z, Math.atan2(p.tx, p.tz) + Math.PI);
+      else if (i % 28 === 6) props.add(bollard, x, p.h, z);
     }
+    this.root.add(props.build());
+  }
+
+  _wet(x, z) {
+    const lake = LAKES[this.city.height];
+    if (lake && Math.hypot(x - lake.x, z - lake.z) < lake.radius + 8) return true;
+    return !!this.city.water && !lake && z < -138;
   }
 
   _buildCityStreets() {
     const layout = layoutFor(this.city);
-    const segs = secondarySegments(this.city);
-    if (!segs.length) return;
-    const mat = this._roadMaterial(this.city.defaultSurface);
-    const walk = new THREE.MeshStandardMaterial({ color: 0x7d838c, roughness: 0.94 });
-    for (const seg of segs) {
-      const dx = seg.bx - seg.ax;
-      const dz = seg.bz - seg.az;
-      const len = Math.hypot(dx, dz) || 1;
-      const tx = dx / len;
-      const tz = dz / len;
-      const samples = Math.max(8, Math.floor(len / 8));
-      const runs = [];
+    const surface = this.city.defaultSurface || "asphalt";
+    const road = getMaterial(`road:${surface}`);
+    const walk = getMaterial("paving");
+    const candidates = [];
+    secondarySegments(this.city).forEach((seg, index) => {
+      const len = Math.hypot(seg.bx - seg.ax, seg.bz - seg.az) || 1;
+      const tx = (seg.bx - seg.ax) / len;
+      const tz = (seg.bz - seg.az) / len;
+      // Crossing streets sit a hair apart so their surfaces never fight.
+      const lift = Math.abs(tx) > 0.5 ? 0.012 : 0;
+      const n = Math.max(8, Math.floor(len / 4));
       let run = [];
-      for (let i = 0; i <= samples; i++) {
-        const t = i / samples;
-        const x = seg.ax + dx * t;
-        const z = seg.az + dz * t;
-        const road = this.spline.closest(x, z);
-        if (road.distance < this.roadWidth * 0.7) {
-          if (run.length >= 2) runs.push(run);
-          run = [];
-          continue;
+      const flush = () => {
+        if (run.length >= 3) {
+          this.root.add(this._ribbon(run.map((p) => ({ ...p, y: p.h + 0.13 + lift })), seg.width * 0.5 + layout.sidewalk, walk));
+          this.root.add(this._ribbon(run.map((p) => ({ ...p, y: p.h + STREET_LIFT + lift })), seg.width * 0.5, road));
+          const clear = run.filter((p) => p.gap > this.half + 9);
+          if (clear.length * 4 > 48 && clear.length === run.lastIndexOf(clear[clear.length - 1]) - run.indexOf(clear[0]) + 1) candidates.push({ index, pts: clear, across: Math.abs(tx) > 0.5 });
         }
-        run.push({ x, z, tx, tz, heading: Math.atan2(tx, tz) });
+        run = [];
+      };
+      for (let i = 0; i <= n; i++) {
+        const x = lerp(seg.ax, seg.bx, i / n);
+        const z = lerp(seg.az, seg.bz, i / n);
+        const c = this.spline.closest(x, z);
+        if (c.distance < this.half + 2.2 || this._wet(x, z)) flush();
+        else run.push({ x, z, tx, tz, d: (i / n) * len, h: this._terrain(x, z, c), gap: c.distance });
       }
-      if (run.length >= 2) runs.push(run);
-      for (const pts of runs) {
-        this.root.add(this._ribbon(pts, seg.width * 0.5 + layout.sidewalk, 0.14, walk));
-        this.root.add(this._ribbon(pts, seg.width * 0.5, 0.2, mat));
-      }
+      flush();
+    });
+    // Traffic uses the longest streets that never cross one another, so nobody meets at a blind junction.
+    candidates.sort((a, b) => b.pts.length - a.pts.length);
+    const used = [];
+    const bounds = (pts) => [Math.min(...pts.map((p) => p.x)) - 6, Math.max(...pts.map((p) => p.x)) + 6, Math.min(...pts.map((p) => p.z)) - 6, Math.max(...pts.map((p) => p.z)) + 6];
+    for (const c of candidates) {
+      const b = bounds(c.pts);
+      if (used.some((u) => b[0] < u[1] && b[1] > u[0] && b[2] < u[3] && b[3] > u[2])) continue;
+      used.push(b);
+      this.lanes.push(laneLoop(c.pts.slice(1, -1), layout.street * 0.25));
+      if (this.lanes.length >= 10) break;
     }
   }
 
   _buildGates() {
-    const count = this.track.spline.closed ? 8 : 5;
-    const options = { time: TIME_PRESETS[this.timeOfDay] || TIME_PRESETS.day };
-    for (let i = 0; i < count; i++) {
-      const s = this.spline.sample((i / count) * this.spline.length);
-      const gate = buildCheckpointGate(this.roadWidth, options);
-      gate.position.set(s.x, this.height(s.x, s.z), s.z);
-      gate.rotation.y = s.heading;
-      this.root.add(gate);
-      this.gates.push({ along: (i / count) * this.spline.length, x: s.x, z: s.z });
+    const { course, spline } = this;
+    const groups = [];
+    const put = (group, along) => {
+      const s = spline.sample(along);
+      group.position.set(s.x, this.roadHeight(s.dist), s.z);
+      group.rotation.y = s.heading;
+      groups.push(group);
+    };
+    if (!this.open) for (let i = 0; i < course.perLap - 1; i++) put(buildCheckpointGate(this.roadWidth), course.start + gateDistance(course, i));
+    if (course.closed) put(buildStartGantry(this.roadWidth), 0);
+    else {
+      put(buildStartGantry(this.roadWidth, "start", "start"), course.start);
+      put(buildStartGantry(this.roadWidth, "finish", "finish"), course.start + course.distance);
     }
-    const start = this.spline.sample(0);
-    const gantry = buildStartGantry(this.roadWidth, options);
-    gantry.position.set(start.x, this.height(start.x, start.z), start.z);
-    gantry.rotation.y = start.heading;
-    this.root.add(gantry);
+    this.root.add(mergeStatic(groups));
   }
 
-  _place(mesh, x, z, yOff = 0) {
-    mesh.position.x = x;
-    mesh.position.z = z;
-    mesh.position.y = this.height(x, z) + yOff;
-    this.root.add(mesh);
-    return mesh;
-  }
+  /* ------------------------------------------------------------ city */
 
-  _buildLandmarks() {
-    const start = this.spline.sample(0);
-    const garage = buildBuilding(10, 6, 8, 0x243044, 0x3da9fc, {
-      theme: this.city.theme,
-      kind: "garage",
-      time: TIME_PRESETS[this.timeOfDay] || TIME_PRESETS.day,
-      rng: this.rand,
-    });
-    this._place(garage, start.x + 18, start.z + 10, 0);
-
-    if (this.city.id === "neon_bay" || this.city.id === "midnight_port") {
-      const craneMat = new THREE.MeshStandardMaterial({ color: 0xc45a28, metalness: 0.35, roughness: 0.5 });
-      for (const [x, z] of [
-        [-150, -168],
-        [-70, -168],
-        [40, -172],
-        [130, -166],
-      ]) {
-        const mast = new THREE.Mesh(new THREE.BoxGeometry(1.2, 22, 1.2), craneMat);
-        mast.position.set(x, this.height(x, z) + 11, z);
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(18, 0.7, 0.7), craneMat);
-        arm.position.set(x + 7, this.height(x, z) + 21, z);
-        this.root.add(mast, arm);
-      }
-    }
-
-    if (this.city.theme === "industrial" || this.city.theme === "port") {
-      const boxMat = [
-        new THREE.MeshStandardMaterial({ color: 0x8a3b2a, roughness: 0.7 }),
-        new THREE.MeshStandardMaterial({ color: 0x2f5f86, roughness: 0.7 }),
-        new THREE.MeshStandardMaterial({ color: 0x3f6b3a, roughness: 0.7 }),
-      ];
-      for (let i = 0; i < 10; i++) {
-        const x = -90 + (i % 5) * 8;
-        const z = 118 + Math.floor(i / 5) * 6;
-        if (this.spline.closest(x, z).distance < this.roadWidth) continue;
-        const box = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.6, 2.5), boxMat[i % 3]);
-        box.position.set(x, this.height(x, z) + 1.3, z);
-        box.castShadow = true;
-        this.root.add(box);
-      }
-    }
-
-    if (this.city.id === "old_quarter") {
-      const tower = buildBuilding(7, 22, 7, 0x5a4638, 0xffd7a0, {
-        theme: this.city.theme,
-        time: TIME_PRESETS[this.timeOfDay] || TIME_PRESETS.day,
-        rng: this.rand,
-      });
-      this._place(tower, 0, 0, 0);
-    }
-  }
-
-  _buildWater() {
-    const sun = this.lighting.sun.position.clone();
-    this.water = buildFlowWater(this.scene, this.city, sun);
-  }
-
-  _nearRoad(x, z, pad = 8) {
-    if (this.spline.closest(x, z).distance < this.roadWidth * 0.9 + pad) return true;
-    return onCityStreet(this.city, x, z);
+  _blocked(x, z, radius) {
+    if (this.spline.closest(x, z).distance < this.half + 7 + radius) return true;
+    if (this._wet(x, z)) return true;
+    return this.boxes.some((b) => Math.hypot(b.x - x, b.z - z) < radius + Math.hypot(b.w, b.d) * 0.5);
   }
 
   _lotBlocked(lot) {
-    const radius = Math.hypot(lot.w, lot.d) * 0.55 + 3.5;
-    if (this.spline.closest(lot.x, lot.z).distance < this.roadWidth * 0.5 + radius) return true;
-    const layoutStreet = onCityStreet(this.city, lot.x, lot.z);
-    if (layoutStreet) return true;
-    const corners = [
-      [lot.w * 0.5, lot.d * 0.5],
-      [lot.w * 0.5, -lot.d * 0.5],
-      [-lot.w * 0.5, lot.d * 0.5],
-      [-lot.w * 0.5, -lot.d * 0.5],
-    ];
-    for (const [dx, dz] of corners) {
-      if (this.spline.closest(lot.x + dx, lot.z + dz).distance < this.roadWidth * 0.55 + 2.2) return true;
+    const clear = this.half + 8.5;
+    for (const [sx, sz] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = lot.x + (sx * lot.w) / 2;
+      const z = lot.z + (sz * lot.d) / 2;
+      if (this.spline.closest(x, z).distance < clear || this._wet(x, z)) return true;
     }
-    return false;
+    return this.boxes.some((b) => Math.abs(b.x - lot.x) < (b.w + lot.w) / 2 + 1 && Math.abs(b.z - lot.z) < (b.d + lot.d) / 2 + 1);
   }
 
-  _buildChunk(ix, iz, size) {
+  _buildLandmarks() {
+    const along = this.course.start + 30;
+    const s = this.spline.sample(along);
+    for (const side of [1, -1]) {
+      const o = this.half + 17;
+      const x = s.x - s.tz * side * o;
+      const z = s.z + s.tx * side * o;
+      if (this.spline.closest(x, z).distance < this.half + 13 || this._wet(x, z)) continue;
+      const garage = buildGarage(11, 6, 8, 0x3da9fc, this.rand);
+      const yaw = Math.atan2(s.tz * side, -s.tx * side);
+      garage.position.set(x, this.height(x, z), z);
+      garage.rotation.y = yaw;
+      this.root.add(garage);
+      this.boxes.push({ x, z, w: 11, d: 8, h: 6, y: garage.position.y, yaw, color: 0x66717c });
+      break;
+    }
+
+    if (this.city.id === "neon_bay" || this.city.id === "midnight_port") {
+      const crane = partsOf((b) => {
+        const m = getMaterial("metal");
+        for (const x of [-3, 3]) for (const z of [-3, 3]) b.box(m, x, 0, z, 0.7, 18, 0.7, 0xc45a28);
+        b.box(m, 0, 18, 0, 7.4, 1, 7.4, 0xc45a28, { bottom: true });
+        b.box(m, 0, 19, -6, 1.4, 1.2, 34, 0xc45a28, { bottom: true });
+        b.beam(m, [0, 20, 8], [0, 27, 0], 0.4, 0xc45a28);
+        b.beam(m, [0, 27, 0], [0, 20, -20], 0.3, 0xc45a28);
+        b.box(m, 0, 16.4, 3, 2.2, 1.6, 2.2, 0xe6e2d8, { bottom: true });
+        b.box(getMaterial("glow"), 0, 27, 0, 0.35, 0.35, 0.35, 0xff3b30);
+      });
+      const cranes = new Instancer();
+      for (const x of [-140, -60, 40, 120]) {
+        const z = -176;
+        if (this.spline.closest(x, z).distance > this.half + 8) cranes.add(crane, x, this.height(x, z), z);
+      }
+      if (cranes.count) this.root.add(cranes.build());
+    }
+
+    if (this.city.theme === "industrial" || this.city.theme === "port") {
+      const box = partsOf((b) => b.box(getMaterial("corrugated"), 0, 0, 0, 6.2, 2.6, 2.5));
+      const stack = new Instancer();
+      const colors = [0xb04a36, 0x3f7fb0, 0x4f8a4a, 0xc9922e];
+      for (let i = 0; i < 24; i++) {
+        const x = -90 + (i % 8) * 8;
+        const z = 118 + Math.floor(i / 8) * 5;
+        if (this._blocked(x, z, 4) || onCityStreet(this.city, x, z)) continue;
+        const y = this.height(x, z);
+        const tall = 1 + Math.floor(this.rand() * 3);
+        for (let k = 0; k < tall; k++) stack.add(box, x, y + k * 2.6, z, 0, 1, 1, 1, colors[Math.floor(this.rand() * 4)]);
+        this.boxes.push({ x, z, w: 6.2, d: 2.5, h: tall * 2.6, y, yaw: 0, color: 0x6a5a50 });
+      }
+      if (stack.count) this.root.add(stack.build());
+    }
+  }
+
+  _buildDistrict() {
+    const district = new ModularDistrict(this.city.theme, this.preset.detail);
+    const place = (lot, rng) => {
+      if (this._lotBlocked(lot)) return;
+      this.boxes.push(district.add(lot, this.height(lot.x, lot.z), rng));
+    };
+    if (this.city.id === "old_quarter") place({ x: 18, z: 18, w: 10, d: 10, h: 27 }, this.rand);
+    for (let ix = -3; ix < 3; ix++) {
+      for (let iz = -3; iz < 3; iz++) {
+        const rng = mulberry32(hashString(`${this.city.id}:${ix}:${iz}`));
+        for (const lot of lotsInChunk(this.city, (ix + 0.5) * CHUNK, (iz + 0.5) * CHUNK, CHUNK, rng)) place(lot, rng);
+      }
+    }
+    this.moduleCount = district.moduleCount;
+    this.root.add(district.build());
+  }
+
+  _buildWater() {
+    const lake = LAKES[this.city.height];
+    const reflective = this.graphics === "high" || this.graphics === "ultra";
+    const frozen = this.city.id === "frost_peak";
+    const pos = this.city.waterPos || [0, -0.35, -200];
+    const spot = lake ? { x: lake.x, y: lake.level, z: lake.z, size: lake.size } : { x: pos[0], y: pos[1], z: pos[2], size: this.city.waterSize || 180 };
+    this.water = buildFlowWater(this.root, this.city, { ...spot, frozen, reflective });
+  }
+
+  /** Free-drive collectibles, spaced along the track. */
+  addTokens(ids) {
+    const geometry = new THREE.TorusGeometry(0.8, 0.2, 10, 24);
+    const material = new THREE.MeshStandardMaterial({ color: 0xffb020, emissive: 0xffa010, emissiveIntensity: 1.6, metalness: 0.6, roughness: 0.3 });
+    ids.forEach(({ id, slot }) => {
+      const p = this.spline.sample(this.spline.length * (0.2 + slot * 0.27));
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(p.x, this.roadHeight(p.dist) + 1.4, p.z);
+      this.root.add(mesh);
+      this.tokens.push({ id, x: p.x, z: p.z, mesh });
+    });
+  }
+
+  /* ------------------------------------------------------------ terrain tiles */
+
+  _buildChunk(ix, iz) {
     const group = new THREE.Group();
     const segs = this.preset.segs;
-    const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+    const geo = new THREE.PlaneGeometry(CHUNK, CHUNK, segs, segs);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
-    const ox = ix * size + size / 2;
-    const oz = iz * size + size / 2;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i) + ox;
-      const z = pos.getZ(i) + oz;
-      pos.setY(i, this.height(x, z));
-    }
+    const ox = (ix + 0.5) * CHUNK;
+    const oz = (iz + 0.5) * CHUNK;
+    for (let i = 0; i < pos.count; i++) pos.setY(i, this.height(pos.getX(i) + ox, pos.getZ(i) + oz));
     geo.computeVertexNormals();
-    const ground = new THREE.Mesh(
-      geo,
-      new THREE.MeshStandardMaterial({ color: 0xffffff, map: this.groundMaps.color, roughness: 1 }),
-    );
+    const ground = new THREE.Mesh(geo, this.groundMat);
     ground.position.set(ox, 0, oz);
     ground.receiveShadow = true;
     group.add(ground);
 
-    const rng = mulberry32(hashString(`${this.city.id}:${ix}:${iz}`));
+    const rng = mulberry32(hashString(`${this.city.id}:green:${ix}:${iz}`));
     const theme = this.city.theme;
-    const urban = theme === "coastal_metro" || theme === "industrial" || theme === "old_quarter" || theme === "port";
-    const lots = lotsInChunk(this.city, ox, oz, size, rng);
-    for (const lot of lots) {
-      if (this._lotBlocked(lot)) continue;
-      const color = districtColor(this.city, lot);
-      const emissive = urban ? 0x88c0ff : 0x000000;
-      const b = buildBuilding(lot.w, lot.h, lot.d, color, emissive, {
-        theme: this.city.theme,
-        rng,
-        time: TIME_PRESETS[this.timeOfDay] || TIME_PRESETS.day,
-        nightWindows: this.timeOfDay === "night" || this.timeOfDay === "evening",
-      });
-      b.position.x = lot.x;
-      b.position.z = lot.z;
-      b.position.y = this.height(lot.x, lot.z);
-      b.rotation.y = lot.yaw || 0;
-      group.add(b);
+    const kinds = {
+      desert: ["cactus", "rock"], canyon: ["cactus", "rock", "rock"], alpine: ["pine", "pine", "rock"], countryside: ["oak", "oak", "pine"],
+    }[theme] || ["oak"];
+    const count = kinds.length > 1 ? (theme === "countryside" || theme === "alpine" ? 14 : 9) : 5;
+    const plants = new Instancer();
+    // Two variants per tile keeps the draw calls down; the choice differs between tiles.
+    const variants = [rng(), rng()];
+    for (let i = 0; i < count; i++) {
+      const x = ox + (rng() - 0.5) * CHUNK * 0.95;
+      const z = oz + (rng() - 0.5) * CHUNK * 0.95;
+      const kind = kinds[Math.floor(rng() * kinds.length)];
+      const size = 0.8 + rng() * 0.6;
+      const turn = rng() * 6.28;
+      const v = variants[Math.floor(rng() * 2)];
+      if (this._blocked(x, z, 2.5) || onCityStreet(this.city, x, z)) continue;
+      plants.add(foliageParts(kind, v), x, this.height(x, z) - 0.05, z, turn, size, size, size);
     }
-
-    if (!urban) {
-      const count = theme === "canyon" ? 6 : 5;
-      for (let i = 0; i < count; i++) {
-        const x = ox + (rng() - 0.5) * size * 0.9;
-        const z = oz + (rng() - 0.5) * size * 0.9;
-        if (this._nearRoad(x, z, 6)) continue;
-        const kind = theme === "desert" || theme === "canyon" ? "cactus" : theme === "alpine" || theme === "countryside" ? "pine" : "oak";
-        if (theme !== "canyon" || rng() > 0.45) {
-          const tree = kind === "cactus" ? buildCactus() : buildFractalTree(kind, rng);
-          tree.position.set(x, this.height(x, z), z);
-          group.add(tree);
-        }
-        if (rng() > 0.5) {
-          const rock = buildRock(0.6 + rng() * 0.8);
-          rock.position.set(x + 2.5, this.height(x + 2.5, z + 1.5), z + 1.5);
-          group.add(rock);
-        }
-      }
-    } else {
-      for (let i = 0; i < 3; i++) {
-        const x = ox + (rng() - 0.5) * size * 0.8;
-        const z = oz + (rng() - 0.5) * size * 0.8;
-        if (this._nearRoad(x, z, 5)) continue;
-        if (rng() > 0.55) {
-          const tree = buildFractalTree("oak", rng);
-          tree.position.set(x, this.height(x, z), z);
-          group.add(tree);
-        }
-      }
-    }
+    if (plants.count) group.add(plants.build());
     this.root.add(group);
     return group;
   }
-}
-
-export function gridPose(spline, index, total) {
-  const row = Math.floor(index / 2);
-  const side = index % 2 === 0 ? -1 : 1;
-  const along = spline.length - 10 - row * 9;
-  const s = spline.sample(along);
-  const nx = -s.tz;
-  const nz = s.tx;
-  return {
-    x: s.x + nx * side * 2.4,
-    y: s.y + 0.5,
-    z: s.z + nz * side * 2.4,
-    yaw: s.heading,
-  };
 }

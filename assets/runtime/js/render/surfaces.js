@@ -5,18 +5,33 @@ import { TIME_PRESETS } from "./lighting.js";
 /**
  * Shared material library for architecture and roadside props.
  *
- * Every material and canvas is cached for the life of the page by
- * style + time of day + window-glow bucket. Buildings repeat a small facade tile
- * through their UVs in whole bays and floors, so building size never creates a
- * new texture. Nothing here may be disposed by chunk streaming.
+ * Every material and canvas is cached for the life of the page by style.
+ * Time of day never creates a new material: `updateSurfaces` drives the emissive
+ * maps (lit windows, signs, road paint) and reflections as the clock moves.
+ * Nothing here may be disposed by chunk streaming.
  */
 const materials = new Map();
 const textures = new Map();
 
-export function surfaceEnv({ time, nightWindows } = {}) {
-  const preset = time || TIME_PRESETS.day;
-  const glow = nightWindows === true ? 1 : nightWindows === false ? 0 : nightWindows ?? Math.min(1, preset.lantern / 1.2);
-  return { time: preset, glow: Math.round(Math.max(0, Math.min(1, glow)) * 4) / 4 };
+/** glow: 0 by day, 1 at night. sky: relative sky brightness for reflections. */
+export function updateSurfaces(glow, sky) {
+  for (const m of materials.values()) {
+    const e = m.userData.emissive;
+    if (e) {
+      const level = e[0] + (e[1] - e[0]) * glow;
+      if (m.isMeshBasicMaterial) m.color.setScalar(level);
+      else m.emissiveIntensity = level;
+    }
+    if (m.userData.env !== undefined) m.envMapIntensity = m.userData.env * sky;
+  }
+}
+
+/** emissive: [day, night] intensity. ssr: how strongly screen space reflections show. */
+function tag(material, { emissive, ssr } = {}) {
+  if (emissive) material.userData.emissive = emissive;
+  if (ssr) material.userData.ssr = ssr;
+  if (material.envMap) material.userData.env = material.envMapIntensity;
+  return material;
 }
 
 function cached(map, key, make) {
@@ -780,45 +795,89 @@ function reflection(time) {
   });
 }
 
-function make(name, env) {
+/** Carriageway: aggregate, edge lines and a dashed centre line, with a matching emissive map for the paint. */
+function roadMaps(kind) {
+  return cached(textures, `road:${kind}`, () => {
+    const rng = mulberry32(hashString(`road:${kind}`));
+    const s = surface(512, 512);
+    const e = surface(256, 256);
+    const base = { asphalt: "#4a4e54", wet: "#33373d", sand: "#a98a5e", snow: "#c9d3dd", ice: "#a9c6da" }[kind] || "#4a4e54";
+    s.ctx.fillStyle = base;
+    s.ctx.fillRect(0, 0, 512, 512);
+    const loose = kind === "sand" || kind === "snow" || kind === "ice";
+    blotches(s.ctx, 512, 512, 60, loose ? "255,255,255" : "20,22,26", loose ? 0.16 : 0.2, 60, rng);
+    // Tyre-polished wheel tracks.
+    for (const x of [0.2, 0.36, 0.64, 0.8]) {
+      const g = s.ctx.createLinearGradient(x * 512 - 26, 0, x * 512 + 26, 0);
+      g.addColorStop(0, "rgba(16,18,20,0)");
+      g.addColorStop(0.5, "rgba(16,18,20,0.2)");
+      g.addColorStop(1, "rgba(16,18,20,0)");
+      s.ctx.fillStyle = g;
+      s.ctx.fillRect(x * 512 - 26, 0, 52, 512);
+    }
+    grain(s, kind === "ice" ? 8 : 20, rng);
+    e.ctx.fillStyle = "#000";
+    e.ctx.fillRect(0, 0, 256, 256);
+    const paint = (x, y, w, h, color) => {
+      s.ctx.globalAlpha = loose ? 0.55 : 0.9;
+      s.ctx.fillStyle = color;
+      s.ctx.fillRect(x * 512, y * 512, w * 512, h * 512);
+      s.ctx.globalAlpha = 1;
+      e.ctx.fillStyle = color;
+      e.ctx.fillRect(x * 256, y * 256, w * 256, h * 256);
+    };
+    paint(0.022, 0, 0.016, 1, "#f1efe6");
+    paint(0.962, 0, 0.016, 1, "#f1efe6");
+    paint(0.492, 0, 0.016, 0.4, "#f0cd55");
+    const map = texture(s.c);
+    const glow = texture(e.c);
+    map.anisotropy = glow.anisotropy = 8;
+    return { map, glow };
+  });
+}
+
+const ROAD_LOOK = {
+  asphalt: { roughness: 0.82, ssr: 0.16 },
+  wet: { roughness: 0.3, ssr: 0.75 },
+  sand: { roughness: 1, ssr: 0 },
+  snow: { roughness: 0.75, ssr: 0.1 },
+  ice: { roughness: 0.12, ssr: 0.8 },
+};
+
+function make(name) {
   const [kind, style] = name.split(":");
-  const glow = 0.1 + env.glow * 0.95;
+  const sky = () => reflection(TIME_PRESETS.day);
+  if (kind === "road") {
+    const m = roadMaps(style);
+    const look = ROAD_LOOK[style] || ROAD_LOOK.asphalt;
+    return tag(
+      new THREE.MeshStandardMaterial({
+        map: m.map, roughness: look.roughness, metalness: 0.02, emissive: 0xffffff, emissiveMap: m.glow, side: THREE.DoubleSide,
+        ...(look.ssr > 0.5 ? { envMap: sky(), envMapIntensity: 0.6 } : {}),
+      }),
+      { emissive: [0, 0.32], ssr: look.ssr },
+    );
+  }
   if (kind === "facade") {
     const m = facadeMaps(style);
     const glass = style === "curtain" || style === "ribbon";
-    return new THREE.MeshStandardMaterial({
-      map: m.map,
-      bumpMap: m.data,
-      bumpScale: glass ? 1.2 : 3,
-      roughnessMap: m.data,
-      metalnessMap: m.data,
-      roughness: 1,
-      metalness: 1,
-      emissive: 0xffffff,
-      emissiveMap: m.glow,
-      emissiveIntensity: glow,
-      envMap: reflection(env.time),
-      envMapIntensity: glass ? 1 : 0.35,
-      vertexColors: true,
-    });
+    return tag(
+      new THREE.MeshStandardMaterial({
+        map: m.map, bumpMap: m.data, bumpScale: glass ? 1.2 : 3, roughnessMap: m.data, metalnessMap: m.data, roughness: 1, metalness: 1,
+        emissive: 0xffffff, emissiveMap: m.glow, envMap: sky(), envMapIntensity: glass ? 0.8 : 0.3, vertexColors: true,
+      }),
+      { emissive: [0.06, 1.25], ssr: glass ? 0.35 : 0 },
+    );
   }
   if (kind === "front") {
     const m = frontMaps(style);
-    return new THREE.MeshStandardMaterial({
-      map: m.map,
-      bumpMap: m.data,
-      bumpScale: 2,
-      roughnessMap: m.data,
-      metalnessMap: m.data,
-      roughness: 1,
-      metalness: 1,
-      emissive: 0xffffff,
-      emissiveMap: m.glow,
-      emissiveIntensity: glow * 1.1,
-      envMap: reflection(env.time),
-      envMapIntensity: 0.5,
-      vertexColors: true,
-    });
+    return tag(
+      new THREE.MeshStandardMaterial({
+        map: m.map, bumpMap: m.data, bumpScale: 2, roughnessMap: m.data, metalnessMap: m.data, roughness: 1, metalness: 1,
+        emissive: 0xffffff, emissiveMap: m.glow, envMap: sky(), envMapIntensity: 0.4, vertexColors: true,
+      }),
+      { emissive: [0.1, 1.5], ssr: 0.2 },
+    );
   }
   switch (kind) {
     case "corrugated": {
@@ -826,14 +885,14 @@ function make(name, env) {
       return new THREE.MeshStandardMaterial({ map: m.map, bumpMap: m.data, bumpScale: 3, roughnessMap: m.data, metalnessMap: m.data, roughness: 1, metalness: 1, vertexColors: true });
     }
     case "metal":
-      return new THREE.MeshStandardMaterial({ map: mineralMap("grime"), roughness: 0.42, metalness: 0.7, envMap: reflection(env.time), envMapIntensity: 0.9, vertexColors: true });
+      return tag(new THREE.MeshStandardMaterial({ map: mineralMap("grime"), roughness: 0.42, metalness: 0.7, envMap: sky(), envMapIntensity: 0.9, vertexColors: true }));
     case "glow": {
-      const m = new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(0.62 + env.glow * 0.5), vertexColors: true });
+      const m = tag(new THREE.MeshBasicMaterial({ vertexColors: true }), { emissive: [0.6, 1.9] });
       m.userData.noShadow = true;
       return m;
     }
     case "sign":
-      return new THREE.MeshStandardMaterial({ map: signAtlas(), roughness: 0.55, emissive: 0xffffff, emissiveMap: signAtlas(), emissiveIntensity: 0.12 + env.glow * 0.4, vertexColors: true });
+      return tag(new THREE.MeshStandardMaterial({ map: signAtlas(), roughness: 0.55, emissive: 0xffffff, emissiveMap: signAtlas(), vertexColors: true }), { emissive: [0.12, 0.7] });
     case "barrier":
       return new THREE.MeshStandardMaterial({ map: mineralMap("barrier"), roughness: 0.9, vertexColors: true });
     case "paving":
@@ -847,7 +906,7 @@ function make(name, env) {
   }
 }
 
-/** Names: trim, metal, glow, sign, corrugated, barrier, paving, gravel, kerb, tiles, facade:<style>, front:<style>. */
-export function getMaterial(name, env) {
-  return cached(materials, `${name}|${env.time.id}|${env.glow}`, () => make(name, env));
+/** Names: trim, metal, glow, sign, corrugated, barrier, paving, gravel, kerb, tiles, road:<surface>, facade:<style>, front:<style>. */
+export function getMaterial(name) {
+  return cached(materials, name, () => make(name));
 }

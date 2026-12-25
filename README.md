@@ -16,7 +16,7 @@ flutter run -d chrome
 ```bash
 flutter analyze
 flutter test
-node --test tool/runtime_sim_test.mjs
+node --test tool/runtime_sim_test.mjs tool/runtime_world_test.mjs
 ```
 
 ## Android / iOS

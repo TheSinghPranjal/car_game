@@ -15,12 +15,13 @@ class SessionMessage {
   static SessionMessage? parse(dynamic raw) {
     try {
       final map = raw is String ? jsonDecode(raw) as Map<String, dynamic> : Map<String, dynamic>.from(raw as Map);
-      final v = map['v'] as int? ?? 0;
+      // Numbers that crossed from JavaScript may arrive as doubles.
+      final v = (map['v'] as num?)?.toInt() ?? 0;
       if (v != 1) return null;
       return SessionMessage(
         version: v,
         type: map['type'] as String,
-        id: map['id'] as String?,
+        id: map['id']?.toString(),
         payload: Map<String, dynamic>.from(map['payload'] as Map? ?? {}),
       );
     } catch (_) {
@@ -47,6 +48,12 @@ class LaunchRequest {
     this.masterVolume = 0.7,
     this.musicVolume = 0.35,
     this.timeOfDay = 'day',
+    this.dayNightCycle = true,
+    this.motionBlur = true,
+    this.collected = const [],
+    this.units = 'kmh',
+    this.hudScale = 1,
+    this.cameraDistance = 1,
     this.lan,
   });
 
@@ -66,6 +73,14 @@ class LaunchRequest {
   final double masterVolume;
   final double musicVolume;
   final String timeOfDay;
+  final bool dayNightCycle;
+  final bool motionBlur;
+  final String units;
+  final double hudScale;
+  final double cameraDistance;
+
+  /// Free-drive tokens already found, so they are not placed again.
+  final List<String> collected;
   final Map<String, dynamic>? lan;
 
   Map<String, dynamic> toPayload() => {
@@ -85,6 +100,12 @@ class LaunchRequest {
         'masterVolume': masterVolume,
         'musicVolume': musicVolume,
         'timeOfDay': timeOfDay,
+        'dayNightCycle': dayNightCycle,
+        'motionBlur': motionBlur,
+        'collected': collected,
+        'units': units,
+        'hudScale': hudScale,
+        'cameraDistance': cameraDistance,
         'lan': lan,
       };
 }
