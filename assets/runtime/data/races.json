@@ -1,0 +1,487 @@
+{
+  "races": [
+    {
+      "id": "nb_intro_sprint",
+      "name": "Bayfront Dash",
+      "cityId": "neon_bay",
+      "trackId": "nb_bridge_sprint",
+      "mode": "sprint",
+      "requiredRank": "rookie",
+      "laps": 1,
+      "opponents": 3,
+      "difficulty": "beginner",
+      "timeLimitSec": 0,
+      "purse": 800,
+      "reputation": 40,
+      "rivalId": null,
+      "unlockCarId": "street_mini",
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "nb_harbor_circuit",
+      "name": "Harbor Lights",
+      "cityId": "neon_bay",
+      "trackId": "nb_harbor_loop",
+      "mode": "circuit",
+      "requiredRank": "rookie",
+      "laps": 2,
+      "opponents": 5,
+      "difficulty": "beginner",
+      "timeLimitSec": 0,
+      "purse": 1100,
+      "reputation": 55,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "nb_tunnel_tt",
+      "name": "Tunnel Time Trial",
+      "cityId": "neon_bay",
+      "trackId": "nb_tunnel_tt",
+      "mode": "time_trial",
+      "requiredRank": "rookie",
+      "laps": 2,
+      "opponents": 0,
+      "difficulty": "beginner",
+      "timeLimitSec": 0,
+      "purse": 700,
+      "reputation": 35,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "nb_checkpoint",
+      "name": "Pier Checkpoints",
+      "cityId": "neon_bay",
+      "trackId": "nb_harbor_loop",
+      "mode": "checkpoint",
+      "requiredRank": "street_driver",
+      "laps": 1,
+      "opponents": 0,
+      "difficulty": "amateur",
+      "timeLimitSec": 90,
+      "purse": 1200,
+      "reputation": 60,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "nb_duel_mira",
+      "name": "Duel: Mira Voss",
+      "cityId": "neon_bay",
+      "trackId": "nb_harbor_loop",
+      "mode": "rival_duel",
+      "requiredRank": "street_driver",
+      "laps": 2,
+      "opponents": 1,
+      "difficulty": "amateur",
+      "timeLimitSec": 0,
+      "purse": 1600,
+      "reputation": 80,
+      "rivalId": "mira_voss",
+      "unlockCarId": "compact_racer",
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "nb_elim",
+      "name": "Bay Elimination",
+      "cityId": "neon_bay",
+      "trackId": "nb_harbor_loop",
+      "mode": "elimination",
+      "requiredRank": "amateur_racer",
+      "laps": 4,
+      "opponents": 5,
+      "difficulty": "amateur",
+      "timeLimitSec": 0,
+      "purse": 1800,
+      "reputation": 90,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "dv_sprint",
+      "name": "Mesa Dash",
+      "cityId": "dust_valley",
+      "trackId": "dv_mesa_run",
+      "mode": "sprint",
+      "requiredRank": "street_driver",
+      "laps": 1,
+      "opponents": 4,
+      "difficulty": "amateur",
+      "timeLimitSec": 0,
+      "purse": 1500,
+      "reputation": 70,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "dv_offroad",
+      "name": "Dune Scramble",
+      "cityId": "dust_valley",
+      "trackId": "dv_bowl",
+      "mode": "offroad",
+      "requiredRank": "amateur_racer",
+      "laps": 2,
+      "opponents": 5,
+      "difficulty": "pro",
+      "timeLimitSec": 0,
+      "purse": 1900,
+      "reputation": 85,
+      "rivalId": null,
+      "unlockCarId": "desert_runner",
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "dv_hill",
+      "name": "Mesa Climb",
+      "cityId": "dust_valley",
+      "trackId": "dv_mesa_run",
+      "mode": "sprint",
+      "requiredRank": "amateur_racer",
+      "laps": 1,
+      "opponents": 4,
+      "difficulty": "pro",
+      "timeLimitSec": 0,
+      "purse": 1700,
+      "reputation": 75,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "dv_check",
+      "name": "Dust Gates",
+      "cityId": "dust_valley",
+      "trackId": "dv_bowl",
+      "mode": "checkpoint",
+      "requiredRank": "amateur_racer",
+      "laps": 1,
+      "opponents": 5,
+      "difficulty": "amateur",
+      "timeLimitSec": 100,
+      "purse": 1600,
+      "reputation": 70,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "gh_sprint",
+      "name": "Ridge Sprint",
+      "cityId": "green_hills",
+      "trackId": "gh_village",
+      "mode": "sprint",
+      "requiredRank": "amateur_racer",
+      "laps": 1,
+      "opponents": 4,
+      "difficulty": "pro",
+      "timeLimitSec": 0,
+      "purse": 1800,
+      "reputation": 80,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "gh_drift",
+      "name": "Lakeside Drift",
+      "cityId": "green_hills",
+      "trackId": "gh_ridge",
+      "mode": "drift",
+      "requiredRank": "skilled_racer",
+      "laps": 2,
+      "opponents": 0,
+      "difficulty": "amateur",
+      "timeLimitSec": 0,
+      "purse": 2000,
+      "reputation": 90,
+      "rivalId": null,
+      "unlockCarId": "drift_v",
+      "medals": {
+        "gold": 8000,
+        "silver": 5000,
+        "bronze": 2500
+      }
+    },
+    {
+      "id": "gh_tt",
+      "name": "Fog Clock",
+      "cityId": "green_hills",
+      "trackId": "gh_ridge",
+      "mode": "time_trial",
+      "requiredRank": "skilled_racer",
+      "laps": 2,
+      "opponents": 0,
+      "difficulty": "amateur",
+      "timeLimitSec": 0,
+      "purse": 1500,
+      "reputation": 70,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "gh_hill",
+      "name": "Village Descent",
+      "cityId": "green_hills",
+      "trackId": "gh_village",
+      "mode": "sprint",
+      "requiredRank": "skilled_racer",
+      "laps": 1,
+      "opponents": 5,
+      "difficulty": "elite",
+      "timeLimitSec": 0,
+      "purse": 1900,
+      "reputation": 85,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "id_circuit",
+      "name": "Yard Night",
+      "cityId": "industrial_district",
+      "trackId": "id_yard",
+      "mode": "circuit",
+      "requiredRank": "skilled_racer",
+      "laps": 3,
+      "opponents": 5,
+      "difficulty": "elite",
+      "timeLimitSec": 0,
+      "purse": 2100,
+      "reputation": 95,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "id_sprint",
+      "name": "Canal Sprint",
+      "cityId": "industrial_district",
+      "trackId": "id_canal",
+      "mode": "sprint",
+      "requiredRank": "skilled_racer",
+      "laps": 1,
+      "opponents": 4,
+      "difficulty": "elite",
+      "timeLimitSec": 0,
+      "purse": 2000,
+      "reputation": 90,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "id_tech",
+      "name": "Technical Cut",
+      "cityId": "industrial_district",
+      "trackId": "id_yard",
+      "mode": "circuit",
+      "requiredRank": "professional_racer",
+      "laps": 3,
+      "opponents": 6,
+      "difficulty": "expert",
+      "timeLimitSec": 0,
+      "purse": 2400,
+      "reputation": 110,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "id_rival",
+      "name": "Duel: Knox Hale",
+      "cityId": "industrial_district",
+      "trackId": "id_yard",
+      "mode": "rival_duel",
+      "requiredRank": "professional_racer",
+      "laps": 3,
+      "opponents": 1,
+      "difficulty": "elite",
+      "timeLimitSec": 0,
+      "purse": 2600,
+      "reputation": 120,
+      "rivalId": "knox_hale",
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "fp_sprint",
+      "name": "White Pass Dash",
+      "cityId": "frost_peak",
+      "trackId": "fp_pass",
+      "mode": "sprint",
+      "requiredRank": "professional_racer",
+      "laps": 1,
+      "opponents": 4,
+      "difficulty": "elite",
+      "timeLimitSec": 0,
+      "purse": 2500,
+      "reputation": 115,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "fp_ice",
+      "name": "Ice Challenge",
+      "cityId": "frost_peak",
+      "trackId": "fp_lake",
+      "mode": "circuit",
+      "requiredRank": "professional_racer",
+      "laps": 2,
+      "opponents": 5,
+      "difficulty": "elite",
+      "timeLimitSec": 0,
+      "purse": 2700,
+      "reputation": 120,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "fp_circuit",
+      "name": "Alpine Loop",
+      "cityId": "frost_peak",
+      "trackId": "fp_lake",
+      "mode": "circuit",
+      "requiredRank": "elite_racer",
+      "laps": 3,
+      "opponents": 6,
+      "difficulty": "expert",
+      "timeLimitSec": 0,
+      "purse": 3000,
+      "reputation": 140,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "fp_tt",
+      "name": "Winter Time Trial",
+      "cityId": "frost_peak",
+      "trackId": "fp_pass",
+      "mode": "time_trial",
+      "requiredRank": "elite_racer",
+      "laps": 1,
+      "opponents": 0,
+      "difficulty": "amateur",
+      "timeLimitSec": 0,
+      "purse": 2200,
+      "reputation": 100,
+      "rivalId": null,
+      "unlockCarId": null,
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    },
+    {
+      "id": "elite_cup_final",
+      "name": "Elite City Final",
+      "cityId": "neon_bay",
+      "trackId": "nb_harbor_loop",
+      "mode": "circuit",
+      "requiredRank": "elite_racer",
+      "laps": 3,
+      "opponents": 7,
+      "difficulty": "expert",
+      "timeLimitSec": 0,
+      "purse": 5000,
+      "reputation": 220,
+      "rivalId": null,
+      "unlockCarId": "storm_coupe",
+      "medals": {
+        "gold": 1,
+        "silver": 2,
+        "bronze": 3
+      }
+    }
+  ]
+}

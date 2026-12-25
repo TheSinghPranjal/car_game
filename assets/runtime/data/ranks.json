@@ -1,0 +1,44 @@
+{
+  "ranks": [
+    {
+      "id": "rookie",
+      "name": "Rookie",
+      "reputation": 0
+    },
+    {
+      "id": "street_driver",
+      "name": "Street Driver",
+      "reputation": 400
+    },
+    {
+      "id": "amateur_racer",
+      "name": "Amateur Racer",
+      "reputation": 1000
+    },
+    {
+      "id": "skilled_racer",
+      "name": "Skilled Racer",
+      "reputation": 2000
+    },
+    {
+      "id": "professional_racer",
+      "name": "Professional Racer",
+      "reputation": 3500
+    },
+    {
+      "id": "elite_racer",
+      "name": "Elite Racer",
+      "reputation": 5500
+    },
+    {
+      "id": "master_racer",
+      "name": "Master Racer",
+      "reputation": 8000
+    },
+    {
+      "id": "legend",
+      "name": "Legend",
+      "reputation": 12000
+    }
+  ]
+}

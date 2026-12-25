@@ -1,0 +1,80 @@
+{
+  "missions": [
+    {
+      "id": "m_first_win",
+      "name": "First Blood",
+      "desc": "Win any race.",
+      "type": "wins",
+      "target": 1,
+      "credits": 500,
+      "rep": 30
+    },
+    {
+      "id": "m_no_nitro",
+      "name": "Clean Launch",
+      "desc": "Finish a race without using nitro.",
+      "type": "no_nitro",
+      "target": 1,
+      "credits": 700,
+      "rep": 40
+    },
+    {
+      "id": "m_drift",
+      "name": "Sideways Intro",
+      "desc": "Score 2500 drift points in one event.",
+      "type": "drift",
+      "target": 2500,
+      "credits": 800,
+      "rep": 45
+    },
+    {
+      "id": "m_dust",
+      "name": "Into the Dust",
+      "desc": "Finish a Dust Valley race.",
+      "type": "city_finish",
+      "target": 1,
+      "cityId": "dust_valley",
+      "credits": 900,
+      "rep": 50
+    },
+    {
+      "id": "m_collect",
+      "name": "Bay Tokens",
+      "desc": "Collect 3 Neon Bay tokens in free drive.",
+      "type": "collect",
+      "target": 3,
+      "cityId": "neon_bay",
+      "credits": 400,
+      "rep": 20
+    }
+  ],
+  "dailies": [
+    {
+      "id": "d_finish",
+      "name": "Show Up",
+      "desc": "Finish any race today.",
+      "type": "finish",
+      "target": 1,
+      "credits": 350,
+      "rep": 15
+    },
+    {
+      "id": "d_podium",
+      "name": "Podium Hunt",
+      "desc": "Finish top 3.",
+      "type": "podium",
+      "target": 1,
+      "credits": 500,
+      "rep": 25
+    },
+    {
+      "id": "d_drive",
+      "name": "Free Roam",
+      "desc": "Drive 2 km in free drive.",
+      "type": "distance",
+      "target": 2000,
+      "credits": 300,
+      "rep": 10
+    }
+  ]
+}

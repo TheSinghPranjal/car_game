@@ -1,17 +1,33 @@
-# car_race
+# STREET RUSH 3D
 
-A new Flutter project.
+Offline-first street racing career game by **The Lazy Bear Club**.
 
-## Getting Started
+Flutter owns menus, career, garage, economy, and saves. A vendored Three.js / WebGL2 runtime owns driving, AI, cities, and race simulation. See `PROJECT_MASTER_PLAN.md` for the technology decision.
 
-This project is a starting point for a Flutter application.
+## Run (web preview)
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+flutter pub get
+flutter run -d chrome
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Tests
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+flutter analyze
+flutter test
+node --test tool/runtime_sim_test.mjs
+```
+
+## Android / iOS
+
+```bash
+flutter build apk
+flutter build ios
+```
+
+iOS builds require macOS and Xcode. Device FPS profiling is a local follow-up.
+
+## Content
+
+Original fictional cars, cities, and procedural audio. No real-money IAP, login, or remote gameplay APIs.

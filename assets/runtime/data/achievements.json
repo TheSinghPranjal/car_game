@@ -1,0 +1,34 @@
+{
+  "achievements": [
+    {
+      "id": "a_rookie",
+      "name": "Keys in Hand",
+      "desc": "Create a profile.",
+      "credits": 100
+    },
+    {
+      "id": "a_win",
+      "name": "Checkered",
+      "desc": "Win a race.",
+      "credits": 200
+    },
+    {
+      "id": "a_city",
+      "name": "Open Road",
+      "desc": "Unlock a second city.",
+      "credits": 300
+    },
+    {
+      "id": "a_eight",
+      "name": "Collector",
+      "desc": "Own 8 cars.",
+      "credits": 800
+    },
+    {
+      "id": "a_legend",
+      "name": "Street Legend",
+      "desc": "Reach Legend.",
+      "credits": 2500
+    }
+  ]
+}

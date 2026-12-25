@@ -1,0 +1,157 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { applyUpgrades, createVehicle, stepVehicle, timeToSpeed, collideBarrier, SURFACES } from "../assets/runtime/js/physics.js";
+import { Spline } from "../assets/runtime/js/math.js";
+import { createAiState, driveAi } from "../assets/runtime/js/ai.js";
+import {
+  createRace,
+  startLoading,
+  markLoaded,
+  startCountdown,
+  pauseRace,
+  resumeRace,
+  finishRace,
+  toResults,
+  emitResult,
+  stepCountdown,
+} from "../assets/runtime/js/race.js";
+
+const cars = JSON.parse(readFileSync(new URL("../assets/data/cars.json", import.meta.url)));
+const upgrades = JSON.parse(readFileSync(new URL("../assets/data/upgrades.json", import.meta.url)));
+const hatch = cars.cars.find((c) => c.id === "city_hatch");
+const hyper = cars.cars.find((c) => c.id === "velocity_one");
+
+test("higher power reaches 100 km/h sooner", () => {
+  const slow = timeToSpeed(hatch.stats, 100);
+  const fast = timeToSpeed(hyper.stats, 100);
+  assert.ok(fast < slow, `hyper ${fast} should beat hatch ${slow}`);
+});
+
+test("engine upgrades improve acceleration", () => {
+  const stock = applyUpgrades(hatch.stats, {}, upgrades, {}, { spoilers: [], kits: [] });
+  const tuned = applyUpgrades(hatch.stats, { engine: 5 }, upgrades, {}, { spoilers: [], kits: [] });
+  assert.ok(tuned.powerHp > stock.powerHp);
+  assert.ok(timeToSpeed(tuned, 80) < timeToSpeed(stock, 80));
+});
+
+test("tire upgrades raise grip stat", () => {
+  const tuned = applyUpgrades(hatch.stats, { tires: 5 }, upgrades, {}, { spoilers: [], kits: [] });
+  assert.ok(tuned.grip > hatch.stats.grip);
+});
+
+test("weight upgrades reduce mass", () => {
+  const tuned = applyUpgrades(hatch.stats, { weight: 5 }, upgrades, {}, { spoilers: [], kits: [] });
+  assert.ok(tuned.massKg < hatch.stats.massKg);
+});
+
+test("ice grip is lower than asphalt", () => {
+  assert.ok(SURFACES.ice.grip < SURFACES.asphalt.grip);
+  const ice = createVehicle(hatch.stats);
+  const dry = createVehicle(hatch.stats);
+  for (let i = 0; i < 180; i++) {
+    stepVehicle(ice, { throttle: 1, steer: 0.6 }, 1 / 60, { surface: "ice", preset: "professional" });
+    stepVehicle(dry, { throttle: 1, steer: 0.6 }, 1 / 60, { surface: "asphalt", preset: "professional" });
+  }
+  assert.ok(Math.abs(ice.yawRate) <= Math.abs(dry.yawRate) + 0.35);
+});
+
+test("barrier contact does not pin the car at walking speed", () => {
+  const car = createVehicle(hatch.stats, { x: 20, z: 0, yaw: 0 });
+  car.speed = 20;
+  car.vx = 0;
+  car.vz = 20;
+  const closest = { distance: 12, point: { x: 0, z: 0 } };
+  for (let i = 0; i < 30; i++) {
+    collideBarrier(car, closest, 6);
+    stepVehicle(car, { throttle: 1, steer: -0.4 }, 1 / 60, { surface: "asphalt", preset: "balanced" });
+  }
+  assert.ok(car.speed > 8, `car remained pinned at ${car.speed}`);
+});
+
+test("locked countdown controls keep the car stopped", () => {
+  const car = createVehicle(hatch.stats);
+  for (let i = 0; i < 120; i++) {
+    stepVehicle(car, { throttle: 1, brake: 0 }, 1 / 60, { surface: "asphalt", preset: "balanced", controlsLocked: true });
+  }
+  assert.ok(Math.abs(car.speed) < 0.4, `car moved while locked: ${car.speed}`);
+});
+
+test("holding brake at a stop reverses the car", () => {
+  const car = createVehicle(hatch.stats);
+  for (let i = 0; i < 90; i++) {
+    stepVehicle(car, { brake: 1, throttle: 0 }, 1 / 60, { surface: "asphalt", preset: "balanced" });
+  }
+  assert.ok(car.speed < -2, `expected reverse speed, got ${car.speed}`);
+  for (let i = 0; i < 90; i++) {
+    stepVehicle(car, { throttle: 1, brake: 0 }, 1 / 60, { surface: "asphalt", preset: "balanced" });
+  }
+  assert.ok(car.speed > 2, `expected to drive forward after reverse, got ${car.speed}`);
+});
+
+test("nitro increases speed versus no nitro", () => {
+  const a = createVehicle({ ...hatch.stats });
+  const b = createVehicle({ ...hatch.stats });
+  for (let i = 0; i < 120; i++) {
+    stepVehicle(a, { throttle: 1, nitro: true }, 1 / 60, { surface: "asphalt", preset: "sport" });
+    stepVehicle(b, { throttle: 1, nitro: false }, 1 / 60, { surface: "asphalt", preset: "sport" });
+  }
+  assert.ok(a.speed > b.speed);
+  assert.equal(a.usedNitro, true);
+});
+
+test("race state machine rejects illegal jumps and emits once", () => {
+  const race = createRace({ sessionId: "s1", mode: "sprint", laps: 1 });
+  assert.equal(finishRace(race), false);
+  assert.equal(startLoading(race), true);
+  assert.equal(markLoaded(race), true);
+  assert.equal(startCountdown(race), true);
+  for (let i = 0; i < 200; i++) stepCountdown(race, 1 / 60);
+  assert.equal(race.state, "Racing");
+  assert.equal(pauseRace(race), true);
+  assert.equal(resumeRace(race), true);
+  assert.equal(finishRace(race), true);
+  assert.equal(toResults(race), true);
+  const first = emitResult(race, { timeMs: 1234, finished: true, position: 1 });
+  const second = emitResult(race, { timeMs: 1234, finished: true, position: 1 });
+  assert.ok(first.resultId);
+  assert.equal(second, null);
+});
+
+test("AI stays near a circular spline", () => {
+  const pts = [];
+  for (let i = 0; i < 24; i++) {
+    const t = (i / 24) * Math.PI * 2;
+    pts.push({ x: Math.cos(t) * 80, y: 0, z: Math.sin(t) * 80 });
+  }
+  const spline = new Spline(pts, true);
+  const car = createVehicle(hatch.stats, { x: 80, z: 0, yaw: Math.PI / 2 });
+  const ai = createAiState({ difficulty: "pro", personality: "technical" });
+  let rng = 0.3;
+  for (let i = 0; i < 600; i++) {
+    const cmd = driveAi(car, ai, spline, [car], 1 / 60, () => rng);
+    stepVehicle(car, cmd, 1 / 60, { surface: "asphalt", preset: "sport", assistHeading: spline.closest(car.x, car.z).heading });
+  }
+  const c = spline.closest(car.x, car.z);
+  assert.ok(c.distance < 18, `AI drifted off track: ${c.distance}`);
+  assert.ok(car.distance > 40, "AI should have driven forward");
+});
+
+test("expert AI covers more distance than beginner on same car", () => {
+  const pts = [];
+  for (let i = 0; i < 24; i++) {
+    const t = (i / 24) * Math.PI * 2;
+    pts.push({ x: Math.cos(t) * 90, y: 0, z: Math.sin(t) * 70 });
+  }
+  const spline = new Spline(pts, true);
+  function run(diff) {
+    const car = createVehicle(hyper.stats, { x: 90, z: 0, yaw: Math.PI / 2 });
+    const ai = createAiState({ difficulty: diff, personality: "balanced" });
+    for (let i = 0; i < 900; i++) {
+      const cmd = driveAi(car, ai, spline, [car], 1 / 60, () => 0.5);
+      stepVehicle(car, cmd, 1 / 60, { surface: "asphalt", preset: "sport" });
+    }
+    return car.distance;
+  }
+  assert.ok(run("expert") > run("beginner"));
+});

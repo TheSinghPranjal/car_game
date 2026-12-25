@@ -1,0 +1,49 @@
+{
+  "rivals": [
+    {
+      "id": "mira_voss",
+      "name": "Mira Voss",
+      "cityId": "neon_bay",
+      "carId": "urban_sprint",
+      "personality": "technical",
+      "difficulty": "amateur",
+      "bark": "Keep up, rookie."
+    },
+    {
+      "id": "jax_reed",
+      "name": "Jax Reed",
+      "cityId": "dust_valley",
+      "carId": "trail_beast",
+      "personality": "aggressive",
+      "difficulty": "pro",
+      "bark": "Sand doesn't care about your paint."
+    },
+    {
+      "id": "lena_cho",
+      "name": "Lena Cho",
+      "cityId": "green_hills",
+      "carId": "slide_king",
+      "personality": "balanced",
+      "difficulty": "pro",
+      "bark": "The fog hides mistakes. I don't."
+    },
+    {
+      "id": "knox_hale",
+      "name": "Knox Hale",
+      "cityId": "industrial_district",
+      "carId": "apex_r",
+      "personality": "defensive",
+      "difficulty": "elite",
+      "bark": "Narrow roads. Narrow chances."
+    },
+    {
+      "id": "iva_nord",
+      "name": "Iva Nord",
+      "cityId": "frost_peak",
+      "carId": "mountain_x",
+      "personality": "technical",
+      "difficulty": "expert",
+      "bark": "Ice tells the truth."
+    }
+  ]
+}

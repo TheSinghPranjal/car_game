@@ -1,0 +1,79 @@
+{
+  "categories": [
+    {
+      "id": "engine",
+      "name": "Engine",
+      "maxLevel": 5,
+      "baseCost": 600,
+      "costStep": 450,
+      "effects": {
+        "powerHp": 0.06,
+        "torqueNm": 0.05
+      }
+    },
+    {
+      "id": "transmission",
+      "name": "Transmission",
+      "maxLevel": 5,
+      "baseCost": 500,
+      "costStep": 380,
+      "effects": {
+        "shiftTime": -0.08,
+        "finalDrive": 0.015
+      }
+    },
+    {
+      "id": "tires",
+      "name": "Tires",
+      "maxLevel": 5,
+      "baseCost": 550,
+      "costStep": 400,
+      "effects": {
+        "grip": 0.035,
+        "driftBias": 0.02
+      }
+    },
+    {
+      "id": "brakes",
+      "name": "Brakes",
+      "maxLevel": 5,
+      "baseCost": 480,
+      "costStep": 340,
+      "effects": {
+        "brakePower": 0.05
+      }
+    },
+    {
+      "id": "suspension",
+      "name": "Suspension",
+      "maxLevel": 5,
+      "baseCost": 520,
+      "costStep": 360,
+      "effects": {
+        "grip": 0.015,
+        "offroad": 0.04
+      }
+    },
+    {
+      "id": "nitro",
+      "name": "Nitro",
+      "maxLevel": 5,
+      "baseCost": 700,
+      "costStep": 500,
+      "effects": {
+        "nitroCapacity": 0.12,
+        "nitroPower": 0.04
+      }
+    },
+    {
+      "id": "weight",
+      "name": "Weight",
+      "maxLevel": 5,
+      "baseCost": 640,
+      "costStep": 470,
+      "effects": {
+        "massKg": -0.025
+      }
+    }
+  ]
+}

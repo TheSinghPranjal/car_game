@@ -1,0 +1,85 @@
+{
+  "championships": [
+    {
+      "id": "neon_rookie_cup",
+      "name": "Neon Rookie Cup",
+      "cityId": "neon_bay",
+      "requiredRank": "rookie",
+      "raceIds": [
+        "nb_intro_sprint",
+        "nb_harbor_circuit",
+        "nb_tunnel_tt"
+      ],
+      "rewardCredits": 2500,
+      "rewardRep": 120
+    },
+    {
+      "id": "coastal_sprint_series",
+      "name": "Coastal Sprint Series",
+      "cityId": "neon_bay",
+      "requiredRank": "street_driver",
+      "raceIds": [
+        "nb_checkpoint",
+        "nb_duel_mira",
+        "nb_elim"
+      ],
+      "rewardCredits": 4000,
+      "rewardRep": 180
+    },
+    {
+      "id": "desert_challenge",
+      "name": "Desert Challenge",
+      "cityId": "dust_valley",
+      "requiredRank": "street_driver",
+      "raceIds": [
+        "dv_sprint",
+        "dv_offroad",
+        "dv_hill",
+        "dv_check"
+      ],
+      "rewardCredits": 5500,
+      "rewardRep": 220
+    },
+    {
+      "id": "mountain_masters",
+      "name": "Mountain Masters",
+      "cityId": "green_hills",
+      "requiredRank": "amateur_racer",
+      "raceIds": [
+        "gh_sprint",
+        "gh_drift",
+        "gh_tt",
+        "gh_hill"
+      ],
+      "rewardCredits": 6500,
+      "rewardRep": 260
+    },
+    {
+      "id": "industrial_street",
+      "name": "Industrial Street Championship",
+      "cityId": "industrial_district",
+      "requiredRank": "skilled_racer",
+      "raceIds": [
+        "id_circuit",
+        "id_sprint",
+        "id_tech",
+        "id_rival"
+      ],
+      "rewardCredits": 8000,
+      "rewardRep": 320
+    },
+    {
+      "id": "elite_city_cup",
+      "name": "Elite City Cup",
+      "cityId": "neon_bay",
+      "requiredRank": "elite_racer",
+      "raceIds": [
+        "fp_circuit",
+        "id_tech",
+        "elite_cup_final"
+      ],
+      "rewardCredits": 15000,
+      "rewardRep": 500
+    }
+  ]
+}
