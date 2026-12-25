@@ -198,7 +198,7 @@ test("every city map is a usable street route", () => {
   const cities = JSON.parse(readFileSync(new URL("../assets/data/cities.json", import.meta.url)));
   const tracks = JSON.parse(readFileSync(new URL("../assets/data/tracks.json", import.meta.url)));
   const races = JSON.parse(readFileSync(new URL("../assets/data/races.json", import.meta.url)));
-  assert.equal(cities.cities.length, 8);
+  assert.equal(cities.cities.length, 10);
   assert.ok(tracks.tracks.length >= 20);
   for (const city of cities.cities) {
     const cityTracks = tracks.tracks.filter((t) => t.cityId === city.id);

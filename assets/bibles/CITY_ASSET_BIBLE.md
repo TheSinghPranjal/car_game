@@ -1,6 +1,6 @@
 # City Asset Bible
 
-Eight original cities. Layouts are fictional street graphs, not copies of real circuits or copyrighted game maps. Urban cities use block grids, sidewalks, and lots aligned to streets. Race routes follow those streets with rounded corners instead of oval loops.
+Ten original cities. Layouts are fictional street graphs, not copies of real circuits or copyrighted game maps. Urban cities use block grids, sidewalks, and lots aligned to streets. Race routes follow those streets with rounded corners instead of oval loops.
 
 ## Neon Bay
 
@@ -33,6 +33,14 @@ Switchback climbs, rim circuit, sparse roadside buildings, red rock terrain.
 ## Midnight Port
 
 Harbor grid, cranes, container rows, wet pier asphalt.
+
+## Crown Heights
+
+Hillside towers, terrace streets, and a long downhill sprint.
+
+## Palm Coast
+
+Sea boulevard, bright coastal towers, and a wet pier sprint.
 
 ## Shared city kit
 

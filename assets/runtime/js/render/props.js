@@ -130,10 +130,14 @@ export function buildHydrant(options = {}) {
   const env = envOf(options);
   const batch = new MeshBatch();
   const metal = getMaterial("metal", env);
-  batch.cylinder(metal, 0, 0, 0, 0.16, 0.14, 0.72, 8, 0xb42318);
-  batch.cylinder(metal, 0, 0.72, 0, 0.18, 0.12, 0.12, 8, 0x8f1d14);
-  batch.box(metal, 0.2, 0.38, 0, 0.16, 0.12, 0.12, 0xb42318);
-  batch.box(metal, -0.2, 0.38, 0, 0.16, 0.12, 0.12, 0xb42318);
+  batch.cylinder(metal, 0, 0, 0, 0.2, 0.18, 0.12, 8, 0x6d1a14);
+  batch.cylinder(metal, 0, 0.12, 0, 0.15, 0.13, 0.62, 10, 0xb42318);
+  batch.cylinder(metal, 0, 0.74, 0, 0.17, 0.1, 0.16, 10, 0x8f1d14);
+  batch.cylinder(metal, 0, 0.9, 0, 0.05, 0.05, 0.08, 8, 0xd9a520);
+  batch.box(metal, 0.22, 0.4, 0, 0.18, 0.1, 0.1, 0xb42318);
+  batch.box(metal, -0.22, 0.4, 0, 0.18, 0.1, 0.1, 0xb42318);
+  batch.cylinder(metal, 0.32, 0.36, 0, 0.045, 0.045, 0.08, 8, 0xd9a520);
+  batch.cylinder(metal, -0.32, 0.36, 0, 0.045, 0.045, 0.08, 8, 0xd9a520);
   return finish(batch);
 }
 
@@ -141,8 +145,11 @@ export function buildPlanter(options = {}) {
   const env = envOf(options);
   const batch = new MeshBatch();
   const trim = getMaterial("trim", env);
-  batch.box(trim, 0, 0, 0, 1.3, 0.42, 0.7, 0x6d6258);
-  batch.box(trim, 0, 0.42, 0, 1.15, 0.28, 0.55, 0x3f6b3a);
+  batch.box(trim, 0, 0, 0, 1.35, 0.46, 0.74, 0x6d6258);
+  batch.box(trim, 0, 0.46, 0, 1.18, 0.16, 0.58, 0x4a3b30);
+  batch.cylinder(trim, -0.28, 0.58, 0, 0.22, 0.16, 0.42, 7, 0x3f6b3a);
+  batch.cylinder(trim, 0.26, 0.58, 0.04, 0.2, 0.14, 0.5, 7, 0x2f5a32);
+  batch.cylinder(trim, 0.02, 0.58, -0.08, 0.18, 0.12, 0.36, 7, 0x4d7a40);
   return finish(batch);
 }
 
@@ -161,10 +168,12 @@ export function buildBench(options = {}) {
   const env = envOf(options);
   const batch = new MeshBatch();
   const trim = getMaterial("trim", env);
-  batch.box(trim, 0, 0.42, 0, 1.6, 0.08, 0.46, 0x6b4a30);
-  batch.box(trim, 0, 0.5, -0.2, 1.6, 0.42, 0.08, 0x6b4a30);
-  batch.box(trim, -0.68, 0, 0, 0.08, 0.42, 0.4, 0x2c333a);
-  batch.box(trim, 0.68, 0, 0, 0.08, 0.42, 0.4, 0x2c333a);
+  for (let i = 0; i < 4; i++) batch.box(trim, 0, 0.42, -0.16 + i * 0.1, 1.62, 0.05, 0.08, 0x6b4a30);
+  for (let i = 0; i < 3; i++) batch.box(trim, 0, 0.58 + i * 0.12, -0.22, 1.62, 0.08, 0.05, 0x6b4a30);
+  batch.box(trim, -0.7, 0, 0, 0.08, 0.42, 0.42, 0x2c333a);
+  batch.box(trim, 0.7, 0, 0, 0.08, 0.42, 0.42, 0x2c333a);
+  batch.box(trim, -0.7, 0.42, -0.2, 0.08, 0.5, 0.08, 0x2c333a);
+  batch.box(trim, 0.7, 0.42, -0.2, 0.08, 0.5, 0.08, 0x2c333a);
   return finish(batch);
 }
 

@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { heightAt, mulberry32, hashString, Spline } from "./math.js";
-import { buildBuilding } from "./meshes.js";
+import { buildBuilding, buildCarMesh } from "./meshes.js";
 import { TIME_PRESETS } from "./render/lighting.js";
 import { StreetLighting } from "./render/lighting.js";
-import { buildCactus, buildFractalTree, buildRock } from "./render/foliage.js";
+import { buildCactus, buildFractalTree, buildPalm, buildRock } from "./render/foliage.js";
 import { makeAsphaltMaps, makeGroundMaps, makeSidewalkMaps } from "./render/textures.js";
 import { buildFlowWater, updateWater } from "./render/water.js";
 import { districtColor, layoutFor, lotsInChunk, onCityStreet, secondarySegments } from "./city_layout.js";
@@ -195,6 +195,44 @@ export class World {
     this._buildBarriers(pts, half);
     this._buildRoadSigns(pts, half);
     this._buildStreetLife(pts, half);
+    this._buildStartFrontage(pts, half);
+  }
+
+  _buildStartFrontage(pts, half) {
+    const urban = ["coastal_metro", "old_quarter", "industrial", "port", "crown", "palm"].includes(this.city.theme);
+    if (!urban || pts.length < 12) return;
+    const paints = ["#d9dee7", "#c44536", "#1f6b4a", "#3d7ea6"];
+    const cats = ["starter", "sport", "super"];
+    for (let n = 0; n < 4; n++) {
+      const p = pts[Math.min(pts.length - 2, 6 + n * 5)];
+      const nx = -p.tz;
+      const nz = p.tx;
+      const side = n % 2 === 0 ? 1 : -1;
+      const x = p.x + nx * side * (half + 3.6);
+      const z = p.z + nz * side * (half + 3.6);
+      const car = buildCarMesh(
+        { id: `front_${n}`, category: cats[n % cats.length], paints: [paints[n]] },
+        { paint: paints[n] },
+      );
+      if (car.userData.flame) car.userData.flame.visible = false;
+      car.position.set(x, this.height(x, z), z);
+      car.rotation.y = p.heading + (side > 0 ? 0 : Math.PI);
+      this.root.add(car);
+    }
+    if (this.city.theme === "palm") {
+      for (let i = 4; i < Math.min(pts.length, 40); i += 6) {
+        const p = pts[i];
+        const nx = -p.tz;
+        const nz = p.tx;
+        for (const side of [-1, 1]) {
+          const x = p.x + nx * side * (half + 4.4);
+          const z = p.z + nz * side * (half + 4.4);
+          const palm = buildPalm();
+          palm.position.set(x, this.height(x, z), z);
+          this.root.add(palm);
+        }
+      }
+    }
   }
 
   _buildCurbs(pts, half) {
@@ -231,11 +269,12 @@ export class World {
   }
 
   _buildStreetLife(pts, half) {
-    const urban = ["coastal_metro", "old_quarter", "industrial", "port"].includes(this.city.theme);
+    const urban = ["coastal_metro", "old_quarter", "industrial", "port", "crown", "palm"].includes(this.city.theme);
     if (!urban) return;
     const options = { time: TIME_PRESETS[this.timeOfDay] || TIME_PRESETS.day };
-    const paints = [0xd9dee7, 0x2b3340, 0xc44536, 0x3d7ea6, 0xe8e2d4, 0x1f6b4a];
-    for (let i = 10; i < pts.length - 8; i += 11) {
+    const paints = ["#d9dee7", "#2b3340", "#c44536", "#3d7ea6", "#e8e2d4", "#1f6b4a"];
+    const cats = ["starter", "sport", "sport", "super", "drift"];
+    for (let i = 8; i < pts.length - 8; i += 10) {
       const p = pts[i];
       const nx = -p.tz;
       const nz = p.tx;
@@ -246,7 +285,12 @@ export class World {
       const y = this.height(x, z);
       const roll = this.rand();
       if (roll < 0.42) {
-        const car = buildParkedCar(paints[i % paints.length], options);
+        const paint = paints[i % paints.length];
+        const car = buildCarMesh(
+          { id: `parked_${i}`, category: cats[i % cats.length], paints: [paint] },
+          { paint },
+        );
+        if (car.userData.flame) car.userData.flame.visible = false;
         car.position.set(x, y, z);
         car.rotation.y = p.heading + (side > 0 ? 0 : Math.PI);
         this.root.add(car);
@@ -479,7 +523,7 @@ export class World {
 
     const rng = mulberry32(hashString(`${this.city.id}:${ix}:${iz}`));
     const theme = this.city.theme;
-    const urban = theme === "coastal_metro" || theme === "industrial" || theme === "old_quarter" || theme === "port";
+    const urban = theme === "coastal_metro" || theme === "industrial" || theme === "old_quarter" || theme === "port" || theme === "crown" || theme === "palm";
     const lots = lotsInChunk(this.city, ox, oz, size, rng);
     for (const lot of lots) {
       if (this._lotBlocked(lot)) continue;

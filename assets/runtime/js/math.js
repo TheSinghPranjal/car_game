@@ -134,6 +134,10 @@ export function heightAt(kind, x, z) {
       return 6 + Math.abs(Math.sin(x * 0.011)) * 10 + Math.abs(Math.cos(z * 0.01)) * 8 + ridge(x, z);
     case "port":
       return 0.32 + (z < -150 ? -1.5 : 0) + Math.sin(x * 0.02) * 0.08;
+    case "crown":
+      return 5 + Math.sin(x * 0.014) * 5 + Math.cos(z * 0.012) * 4 + Math.sin((x - z) * 0.02) * 1.4;
+    case "palm":
+      return 0.38 + Math.sin(x * 0.012) * 0.2 + (z < -145 ? -1.6 : 0);
     default:
       return 0.4;
   }

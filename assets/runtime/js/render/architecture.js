@@ -18,6 +18,10 @@ const THEMES = {
   desert: "desert",
   redstone_canyon: "desert",
   canyon: "desert",
+  crown_heights: "metro",
+  crown: "metro",
+  palm_coast: "metro",
+  palm: "metro",
 };
 
 const PALETTES = {
@@ -204,6 +208,15 @@ function foundation(batch, env, w, d, color = 0x77736b) {
   slab(batch, getMaterial("trim", env), footprint(w + 0.2, d + 0.2), 0.12, color);
 }
 
+function streetAwning(batch, env, w, d, accent) {
+  const trim = getMaterial("trim", env);
+  const aw = Math.min(w * 0.72, 7.5);
+  batch.box(trim, 0, 3.15, d / 2 + 0.85, aw, 0.08, 1.5, accent ?? 0x8a3b32, { bottom: true });
+  batch.box(trim, -aw / 2 + 0.08, 2.2, d / 2 + 1.45, 0.08, 0.95, 0.08, 0x3a4148);
+  batch.box(trim, aw / 2 - 0.08, 2.2, d / 2 + 1.45, 0.08, 0.95, 0.08, 0x3a4148);
+  batch.box(trim, 0, 0, d / 2 + 0.7, 1.6, 0.16, 1.1, 0x8d877c);
+}
+
 function metro(batch, env, w, h, d, tint, accent, rng, detail) {
   const trim = getMaterial("trim", env);
   const plain = !detail;
@@ -216,6 +229,7 @@ function metro(batch, env, w, h, d, tint, accent, rng, detail) {
     const poly = footprint(w, d);
     const stone = style === "brick" ? 0xc9bfae : 0xbab5aa;
     groundFloor(batch, env, w, d, ground, rng, { style: "shop", pier: 0x8f8a80, accent, plain });
+    if (!plain) streetAwning(batch, env, w, d, accent);
     collar(batch, trim, poly, 0.14, 0.6, ground - 0.25, ground + 0.3, stone);
     facade(batch, env, style, poly, ground, top, tint, rng);
     if (!plain) {
@@ -240,6 +254,7 @@ function metro(batch, env, w, h, d, tint, accent, rng, detail) {
   const base = footprint(w, d);
   const baseTrim = glassy ? 0x9a9c9c : 0xb8b2a6;
   groundFloor(batch, env, w, d, ground, rng, { style: rng() > 0.4 ? "lobby" : "shop", pier: baseTrim, accent, plain });
+  if (!plain) streetAwning(batch, env, w, d, accent);
   collar(batch, trim, base, 0.12, 0.6, ground - 0.2, ground + 0.25, baseTrim);
   facade(batch, env, glassy ? "ribbon" : "stone", base, ground, podium, tint, rng);
   flatRoof(batch, env, base, podium, baseTrim, 1);

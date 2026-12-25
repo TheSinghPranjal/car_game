@@ -74,6 +74,28 @@ function addLeaves(parent, origin, kind, rng) {
   }
 }
 
+export function buildPalm() {
+  const g = new THREE.Group();
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: 0.92 });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.2, 4.2, 8), trunkMat);
+  trunk.position.y = 2.1;
+  trunk.rotation.z = 0.06;
+  g.add(trunk);
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f7a3a, roughness: 0.72, side: THREE.DoubleSide });
+  for (let i = 0; i < 8; i++) {
+    const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 3.1), leafMat);
+    const yaw = (i / 8) * Math.PI * 2;
+    leaf.position.set(Math.sin(yaw) * 1.05, 4.15, Math.cos(yaw) * 1.05);
+    leaf.rotation.y = yaw;
+    leaf.rotation.x = 0.85;
+    g.add(leaf);
+  }
+  g.traverse((o) => {
+    if (o.isMesh) o.castShadow = true;
+  });
+  return g;
+}
+
 export function buildCactus() {
   const g = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.85, displacementMap: bark.displacement, displacementScale: 0.05 });
