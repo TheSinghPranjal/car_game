@@ -7,6 +7,7 @@ import { buildCactus, buildFractalTree, buildRock } from "./render/foliage.js";
 import { makeAsphaltMaps, makeGroundMaps } from "./render/textures.js";
 import { buildFlowWater, updateWater } from "./render/water.js";
 import { districtColor, layoutFor, lotsInChunk, onCityStreet, secondarySegments } from "./city_layout.js";
+import { buildBarrierRun, buildBollard, buildCheckpointGate, buildRoadSign, buildStartGantry } from "./render/props.js";
 
 const PRESET = {
   low: { chunk: 2, segs: 10, shadows: false, traffic: 4, particles: 40 },
@@ -175,6 +176,50 @@ export class World {
       const nz = p.tx;
       this.lighting.addLantern(p.x + nx * (half + 1.4), this.height(p.x, p.z), p.z + nz * (half + 1.4));
     }
+
+    this._buildBarriers(pts, half);
+    this._buildRoadSigns(pts, half);
+  }
+
+  _buildBarriers(pts, half) {
+    const options = { time: TIME_PRESETS[this.timeOfDay] || TIME_PRESETS.day };
+    for (const side of [-1, 1]) {
+      const run = [];
+      for (let i = 0; i < pts.length; i += 2) {
+        const p = pts[i];
+        const nx = -p.tz;
+        const nz = p.tx;
+        const x = p.x + nx * side * (half + 1.55);
+        const z = p.z + nz * side * (half + 1.55);
+        run.push({ x, y: this.height(x, z), z });
+      }
+      if (run.length >= 2) this.root.add(buildBarrierRun(run, this.city.theme, options));
+    }
+  }
+
+  _buildRoadSigns(pts, half) {
+    const options = { time: TIME_PRESETS[this.timeOfDay] || TIME_PRESETS.day };
+    for (let i = 6; i < pts.length - 6; i += 14) {
+      const prev = pts[i - 4];
+      const next = pts[i + 4];
+      const turn = Math.abs(Math.atan2(next.tx, next.tz) - Math.atan2(prev.tx, prev.tz));
+      const p = pts[i];
+      const nx = -p.tz;
+      const nz = p.tx;
+      const side = 1;
+      const x = p.x + nx * side * (half + 2.5);
+      const z = p.z + nz * side * (half + 2.5);
+      if (turn > 0.35) {
+        const sign = buildRoadSign("bend", options);
+        sign.position.set(x, this.height(x, z), z);
+        sign.rotation.y = p.heading;
+        this.root.add(sign);
+      } else if (i % 28 === 0) {
+        const bollard = buildBollard(options);
+        bollard.position.set(x, this.height(x, z), z);
+        this.root.add(bollard);
+      }
+    }
   }
 
   _buildCityStreets() {
@@ -214,23 +259,18 @@ export class World {
 
   _buildGates() {
     const count = this.track.spline.closed ? 8 : 5;
+    const options = { time: TIME_PRESETS[this.timeOfDay] || TIME_PRESETS.day };
     for (let i = 0; i < count; i++) {
       const s = this.spline.sample((i / count) * this.spline.length);
-      const gate = new THREE.Mesh(
-        new THREE.TorusGeometry(5.5, 0.18, 8, 20),
-        new THREE.MeshStandardMaterial({ color: 0x3da9fc, emissive: 0x3da9fc, emissiveIntensity: 0.8 }),
-      );
-      gate.position.set(s.x, this.height(s.x, s.z) + 3.2, s.z);
+      const gate = buildCheckpointGate(this.roadWidth, options);
+      gate.position.set(s.x, this.height(s.x, s.z), s.z);
       gate.rotation.y = s.heading;
       this.root.add(gate);
       this.gates.push({ along: (i / count) * this.spline.length, x: s.x, z: s.z });
     }
     const start = this.spline.sample(0);
-    const gantry = new THREE.Mesh(
-      new THREE.BoxGeometry(this.roadWidth + 2, 0.4, 0.4),
-      new THREE.MeshStandardMaterial({ color: 0xff3b4a, emissive: 0xff3b4a, emissiveIntensity: 0.5 }),
-    );
-    gantry.position.set(start.x, this.height(start.x, start.z) + 5, start.z);
+    const gantry = buildStartGantry(this.roadWidth, options);
+    gantry.position.set(start.x, this.height(start.x, start.z), start.z);
     gantry.rotation.y = start.heading;
     this.root.add(gantry);
   }
