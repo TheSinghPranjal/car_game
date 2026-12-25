@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { buildSky, makeSkyEnvironment, updateSky } from "./sky.js";
 
 export const TIME_PRESETS = {
   day: {
@@ -100,21 +101,28 @@ export class StreetLighting {
     this.sun.shadow.bias = -0.0008;
     this.sun.shadow.radius = 3;
     this.scene.add(this.hemi, this.ambient, this.sun);
-    const fogNear = t.id === "night" ? 55 : t.id === "evening" ? 70 : 110;
-    const fogFar = t.id === "night" ? 260 : t.id === "evening" ? 320 : 420;
+    const fogNear = t.id === "night" ? 70 : t.id === "evening" ? 90 : 150;
+    const fogFar = t.id === "night" ? 280 : t.id === "evening" ? 360 : 480;
     this.scene.fog = new THREE.Fog(t.fog, fogNear, fogFar);
-    this.scene.background = new THREE.Color(t.skyBottom);
+    this.sky = buildSky(this.scene, t);
+    const envTex = makeSkyEnvironment(t);
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromEquirectangular(envTex).texture;
+    this.scene.environmentIntensity = 0.22;
+    envTex.dispose();
+    pmrem.dispose();
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = t.exposure;
     this.renderer.shadowMap.enabled = !!this.preset.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   }
 
-  follow(x, z) {
+  follow(x, z, dt = 0.016) {
     this.sun.position.set(x + this.time.sunPos[0], this.time.sunPos[1], z + this.time.sunPos[2]);
     this.sun.target.position.set(x, 0, z);
     this.sun.target.updateMatrixWorld();
     if (!this.sun.target.parent) this.scene.add(this.sun.target);
+    updateSky(this.sky, dt, x, z);
   }
 
   addLantern(x, y, z) {

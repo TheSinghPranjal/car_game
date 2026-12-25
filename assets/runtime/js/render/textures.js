@@ -27,32 +27,77 @@ function noise(ctx, size, alpha = 28) {
 }
 
 export function makeAsphaltMaps() {
-  const { c, ctx, size } = canvas(256);
-  ctx.fillStyle = "#6a7380";
+  const { c, ctx, size } = canvas(512);
+  ctx.fillStyle = "#4d545c";
   ctx.fillRect(0, 0, size, size);
-  noise(ctx, size, 22);
-  const color = toTexture(c, 18);
+  for (let i = 0; i < 1800; i++) {
+    const g = 70 + Math.random() * 50;
+    ctx.fillStyle = `rgba(${g},${g + 2},${g + 4},${0.18 + Math.random() * 0.25})`;
+    ctx.fillRect(Math.random() * size, Math.random() * size, 1 + Math.random() * 2, 1 + Math.random() * 2);
+  }
+  ctx.strokeStyle = "rgba(28,30,34,0.28)";
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 18; i++) {
+    ctx.beginPath();
+    let x = Math.random() * size;
+    let y = Math.random() * size;
+    ctx.moveTo(x, y);
+    for (let k = 0; k < 8; k++) {
+      x += (Math.random() - 0.5) * 28;
+      y += 8 + Math.random() * 16;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.fillStyle = "rgba(20,22,26,0.16)";
+  ctx.fillRect(size * 0.28, 0, 18, size);
+  ctx.fillRect(size * 0.68, 0, 18, size);
+  noise(ctx, size, 16);
+  const color = toTexture(c, 14);
 
-  const h = canvas(256);
+  const h = canvas(512);
   h.ctx.fillStyle = "#808080";
   h.ctx.fillRect(0, 0, h.size, h.size);
-  noise(h.ctx, h.size, 40);
-  const displacement = toTexture(h.c, 18);
+  noise(h.ctx, h.size, 36);
+  const displacement = toTexture(h.c, 14);
   return { color, displacement };
+}
+
+export function makeSidewalkMaps() {
+  const { c, ctx, size } = canvas(256);
+  ctx.fillStyle = "#9aa0a6";
+  ctx.fillRect(0, 0, size, size);
+  ctx.strokeStyle = "rgba(70,74,78,0.55)";
+  ctx.lineWidth = 2;
+  for (let x = 0; x <= size; x += 32) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, size);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= size; y += 32) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size, y);
+    ctx.stroke();
+  }
+  noise(ctx, size, 12);
+  return toTexture(c, 10);
 }
 
 export function makeGroundMaps(base = "#3d4a3a") {
   const { c, ctx, size } = canvas(256);
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, size, size);
-  for (let i = 0; i < 80; i++) {
-    ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.06})`;
+  for (let i = 0; i < 140; i++) {
+    const shade = Math.random() > 0.5 ? 255 : 0;
+    ctx.fillStyle = `rgba(${shade},${shade},${shade},${0.03 + Math.random() * 0.07})`;
     ctx.beginPath();
-    ctx.arc(Math.random() * size, Math.random() * size, 4 + Math.random() * 18, 0, Math.PI * 2);
+    ctx.ellipse(Math.random() * size, Math.random() * size, 6 + Math.random() * 22, 4 + Math.random() * 14, Math.random() * Math.PI, 0, Math.PI * 2);
     ctx.fill();
   }
-  noise(ctx, size, 18);
-  return { color: toTexture(c, 10) };
+  noise(ctx, size, 28);
+  return { color: toTexture(c, 14) };
 }
 
 export function makeBarkMaps() {

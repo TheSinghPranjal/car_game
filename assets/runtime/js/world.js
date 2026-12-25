@@ -4,10 +4,21 @@ import { buildBuilding } from "./meshes.js";
 import { TIME_PRESETS } from "./render/lighting.js";
 import { StreetLighting } from "./render/lighting.js";
 import { buildCactus, buildFractalTree, buildRock } from "./render/foliage.js";
-import { makeAsphaltMaps, makeGroundMaps } from "./render/textures.js";
+import { makeAsphaltMaps, makeGroundMaps, makeSidewalkMaps } from "./render/textures.js";
 import { buildFlowWater, updateWater } from "./render/water.js";
 import { districtColor, layoutFor, lotsInChunk, onCityStreet, secondarySegments } from "./city_layout.js";
-import { buildBarrierRun, buildBollard, buildCheckpointGate, buildRoadSign, buildStartGantry } from "./render/props.js";
+import {
+  buildBarrierRun,
+  buildBench,
+  buildBollard,
+  buildCheckpointGate,
+  buildDumpster,
+  buildHydrant,
+  buildParkedCar,
+  buildPlanter,
+  buildRoadSign,
+  buildStartGantry,
+} from "./render/props.js";
 
 const PRESET = {
   low: { chunk: 2, segs: 10, shadows: false, traffic: 4, particles: 40 },
@@ -36,6 +47,7 @@ export class World {
     this.rand = mulberry32(hashString(city.id + track.id));
     this.gates = [];
     this.asphalt = makeAsphaltMaps();
+    this.sidewalkMap = makeSidewalkMaps();
     this.groundMaps = makeGroundMaps(city.ground);
     this._buildSky();
     this._buildRoad();
@@ -89,7 +101,7 @@ export class World {
   }
 
   update(dt, x, z) {
-    this.lighting.follow(x, z);
+    this.lighting.follow(x, z, dt);
     updateWater(this.water, dt);
   }
 
@@ -100,8 +112,9 @@ export class World {
       map: surface === "ice" || surface === "sand" ? null : this.asphalt.color,
       displacementMap: this.asphalt.displacement,
       displacementScale: 0.04,
-      roughness: 0.78,
-      metalness: 0.08,
+      roughness: 0.82,
+      metalness: 0.04,
+      envMapIntensity: 0.28,
       side: THREE.DoubleSide,
     });
   }
@@ -143,9 +156,11 @@ export class World {
   _buildRoad() {
     const pts = this._sampleSpline(this.spline, 4);
     const half = this.roadWidth / 2;
-    const sidewalk = new THREE.MeshStandardMaterial({ color: 0x8b9098, roughness: 0.92 });
+    const sidewalk = new THREE.MeshStandardMaterial({ color: 0xffffff, map: this.sidewalkMap, roughness: 0.92, envMapIntensity: 0.18 });
     this.root.add(this._ribbon(pts, half + 2.3, 0.16, sidewalk));
     this.root.add(this._ribbon(pts, half, 0.22, this._roadMaterial(this.track.surface)));
+    this._buildCurbs(pts, half);
+    this._buildCrosswalk(this.spline.sample(0), half);
 
     const edgeMat = new THREE.MeshBasicMaterial({ color: 0xf4f1e8 });
     for (let i = 0; i < pts.length; i += 2) {
@@ -179,6 +194,83 @@ export class World {
 
     this._buildBarriers(pts, half);
     this._buildRoadSigns(pts, half);
+    this._buildStreetLife(pts, half);
+  }
+
+  _buildCurbs(pts, half) {
+    const curbMat = new THREE.MeshStandardMaterial({ color: 0xc5c1b8, roughness: 0.78 });
+    for (let i = 0; i < pts.length; i += 2) {
+      const p = pts[i];
+      const nx = -p.tz;
+      const nz = p.tx;
+      for (const side of [-1, 1]) {
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 3.6), curbMat);
+        curb.position.set(p.x + nx * side * (half + 0.18), this.height(p.x, p.z) + 0.24, p.z + nz * side * (half + 0.18));
+        curb.rotation.y = p.heading;
+        curb.castShadow = true;
+        curb.receiveShadow = true;
+        this.root.add(curb);
+      }
+    }
+  }
+
+  _buildCrosswalk(sample, half) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xf4f1e8 });
+    const nx = -sample.tz;
+    const nz = sample.tx;
+    for (let i = -4; i <= 4; i++) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.03, 2.4), mat);
+      stripe.position.set(
+        sample.x + nx * i * 0.7,
+        this.height(sample.x, sample.z) + 0.27,
+        sample.z + nz * i * 0.7,
+      );
+      stripe.rotation.y = sample.heading;
+      this.root.add(stripe);
+    }
+  }
+
+  _buildStreetLife(pts, half) {
+    const urban = ["coastal_metro", "old_quarter", "industrial", "port"].includes(this.city.theme);
+    if (!urban) return;
+    const options = { time: TIME_PRESETS[this.timeOfDay] || TIME_PRESETS.day };
+    const paints = [0xd9dee7, 0x2b3340, 0xc44536, 0x3d7ea6, 0xe8e2d4, 0x1f6b4a];
+    for (let i = 10; i < pts.length - 8; i += 11) {
+      const p = pts[i];
+      const nx = -p.tz;
+      const nz = p.tx;
+      const side = i % 22 < 11 ? 1 : -1;
+      const x = p.x + nx * side * (half + 3.4);
+      const z = p.z + nz * side * (half + 3.4);
+      if (this.spline.closest(x, z).distance < half + 2.2) continue;
+      const y = this.height(x, z);
+      const roll = this.rand();
+      if (roll < 0.42) {
+        const car = buildParkedCar(paints[i % paints.length], options);
+        car.position.set(x, y, z);
+        car.rotation.y = p.heading + (side > 0 ? 0 : Math.PI);
+        this.root.add(car);
+      } else if (roll < 0.58) {
+        const hydrant = buildHydrant(options);
+        hydrant.position.set(x, y, z);
+        this.root.add(hydrant);
+      } else if (roll < 0.74) {
+        const planter = buildPlanter(options);
+        planter.position.set(x, y, z);
+        planter.rotation.y = p.heading;
+        this.root.add(planter);
+      } else if (roll < 0.88) {
+        const bench = buildBench(options);
+        bench.position.set(x, y, z);
+        bench.rotation.y = p.heading + Math.PI / 2;
+        this.root.add(bench);
+      } else {
+        const dumpster = buildDumpster(options);
+        dumpster.position.set(x, y, z);
+        dumpster.rotation.y = p.heading;
+        this.root.add(dumpster);
+      }
+    }
   }
 
   _buildBarriers(pts, half) {
@@ -227,7 +319,7 @@ export class World {
     const segs = secondarySegments(this.city);
     if (!segs.length) return;
     const mat = this._roadMaterial(this.city.defaultSurface);
-    const walk = new THREE.MeshStandardMaterial({ color: 0x7d838c, roughness: 0.94 });
+    const walk = new THREE.MeshStandardMaterial({ color: 0xffffff, map: this.sidewalkMap, roughness: 0.92, envMapIntensity: 0.18 });
     for (const seg of segs) {
       const dx = seg.bx - seg.ax;
       const dz = seg.bz - seg.az;
@@ -379,7 +471,7 @@ export class World {
     geo.computeVertexNormals();
     const ground = new THREE.Mesh(
       geo,
-      new THREE.MeshStandardMaterial({ color: 0xffffff, map: this.groundMaps.color, roughness: 1 }),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, map: this.groundMaps.color, roughness: 1, envMapIntensity: 0.08 }),
     );
     ground.position.set(ox, 0, oz);
     ground.receiveShadow = true;
