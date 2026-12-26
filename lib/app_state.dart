@@ -7,6 +7,7 @@ import 'domain/career_service.dart';
 
 final catalogProvider = FutureProvider<GameCatalog>((ref) => GameCatalog.load());
 
+
 final saveRepoProvider = Provider<SaveRepository>((ref) => SaveRepository());
 
 final gameProvider = StateNotifierProvider<GameController, GameState>((ref) {
