@@ -171,7 +171,7 @@ export class IrradianceVolume {
       return [Math.cos(a) * r, y, Math.sin(a) * r];
     });
     this._placeProbes();
-    this.cursor = 0;
+    this.sweep = null;
     this.sweeps = 0;
     this.light = null;
   }
@@ -226,8 +226,8 @@ export class IrradianceVolume {
     }
   }
 
-  /** Height below which each cell is in shadow from the sun. */
-  _castSun(dir) {
+  /** Height below which each cell is in shadow from the sun. Yields after every row. */
+  *_castSun(dir) {
     const flat = Math.hypot(dir.x, dir.z) || 1e-4;
     const sx = (dir.x / flat) * CELL;
     const sz = (dir.z / flat) * CELL;
@@ -245,6 +245,7 @@ export class IrradianceVolume {
         }
         this.shadow[iz * this.n + ix] = h;
       }
+      yield;
     }
   }
 
@@ -256,7 +257,6 @@ export class IrradianceVolume {
       horizon: [state.skyBottom.r, state.skyBottom.g, state.skyBottom.b],
       glow: state.glow,
     };
-    this._castSun(state.sunDir);
   }
 
   _bounce(c, y, wall, nx, nz, out) {
@@ -328,20 +328,35 @@ export class IrradianceVolume {
     }
   }
 
-  _upload() {
+  *_upload() {
     for (let k = 0; k < 3; k++) {
       const src = this.data[k];
       const dst = this.half[k];
-      for (let i = 0; i < src.length; i++) dst[i] = THREE.DataUtils.toHalfFloat(src[i]);
-      this.textures[k].needsUpdate = true;
+      for (let i = 0; i < src.length; i++) {
+        dst[i] = THREE.DataUtils.toHalfFloat(src[i]);
+        if ((i & 2047) === 2047) yield;
+      }
     }
+    for (const t of this.textures) t.needsUpdate = true;
+  }
+
+  /** One complete re-light, in slices small enough to stop after any of them. */
+  *_sweep(state) {
+    this._begin(state);
+    yield* this._castSun(this.light.dir);
+    for (let i = 0; i < this.total; i++) {
+      this._probe(i, 0.7);
+      if ((i & 15) === 15) yield;
+    }
+    yield* this._upload();
   }
 
   /** Blocking solve used while loading: each pass adds one more bounce. */
   bake(state, passes = 3) {
     this._begin(state);
+    for (const _ of this._castSun(this.light.dir));
     for (let p = 0; p < passes; p++) for (let i = 0; i < this.total; i++) this._probe(i, 1);
-    this._upload();
+    for (const _ of this._upload());
     shared.giR.value = this.textures[0];
     shared.giG.value = this.textures[1];
     shared.giB.value = this.textures[2];
@@ -353,14 +368,10 @@ export class IrradianceVolume {
   /** Re-lights as many probes as fit in `budgetMs`, publishing after each complete sweep. */
   update(state, budgetMs = 1.2) {
     const end = performance.now() + budgetMs;
-    if (this.cursor === 0) this._begin(state);
-    while (this.cursor < this.total) {
-      this._probe(this.cursor++, 0.7);
-      if ((this.cursor & 15) === 0 && performance.now() > end) return;
-    }
-    this.cursor = 0;
+    this.sweep ??= this._sweep(state);
+    while (!this.sweep.next().done) if (performance.now() > end) return;
+    this.sweep = null;
     this.sweeps += 1;
-    this._upload();
   }
 
   dispose() {

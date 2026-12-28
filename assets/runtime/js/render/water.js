@@ -23,10 +23,26 @@ export function buildFlowWater(scene, city, { size, x, y, z, frozen = false, ref
       fog: !!scene.fog,
     });
   }
+  if (mesh.isWater) {
+    mesh.userData.reflect = mesh.onBeforeRender;
+    mesh.onBeforeRender = () => {};
+  }
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(x, y, z);
+  mesh.userData.noMirror = true;
   scene.add(mesh);
   return mesh;
+}
+
+const _view = new THREE.Frustum();
+const _clip = new THREE.Matrix4();
+let turn = 0;
+
+/** Redraws the lake's reflection every other frame, before the main view: drawing it from inside that view makes three.js look every shader up again. */
+export function reflectWater(water, renderer, scene, camera) {
+  if (!water?.userData.reflect || turn++ % 2) return;
+  _view.setFromProjectionMatrix(_clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  if (_view.intersectsObject(water)) water.userData.reflect(renderer, scene, camera);
 }
 
 export function updateWater(water, dt, state) {

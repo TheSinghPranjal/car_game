@@ -9,8 +9,8 @@ const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/M
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp" };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Serves `root` on loopback and starts Chrome. Call `close` when done. */
-export async function startChrome(root) {
+/** Serves `root` on loopback and starts Chrome with any extra `flags`. Call `close` when done. */
+export async function startChrome(root, flags = []) {
   const server = http.createServer(async (req, res) => {
     const file = path.join(root, path.normalize(new URL(req.url, "http://x").pathname));
     try {
@@ -23,7 +23,7 @@ export async function startChrome(root) {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}/`;
   const profile = await mkdtemp(path.join(tmpdir(), "rush-tool-"));
-  const chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--use-angle=metal", "--no-first-run", "--mute-audio", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+  const chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--use-angle=metal", "--no-first-run", "--mute-audio", ...flags, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
 
   const endpoint = await new Promise((resolve, reject) => {
     let log = "";

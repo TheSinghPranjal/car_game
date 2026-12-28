@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { buildCarMesh } from "./vehicles.js";
-import { MeshBatch } from "./geo.js";
+import { MeshBatch, separateInstanced } from "./geo.js";
 
 const _m = new THREE.Matrix4();
 const _w = new THREE.Matrix4();
@@ -21,8 +21,9 @@ class Fleet {
     for (const hub of source.userData.wheels) hub.userData.spin.traverse((o) => wheels.add(o));
     const groups = new Map();
     source.traverse((o) => {
-      if (!o.isMesh || !o.visible || o === source.userData.flame) return;
-      for (let p = o; p; p = p.parent) if (p === source.userData.flame) return;
+      if (!o.isMesh) return;
+      // Nitro jets and brake lamps hide by their group, not by the mesh itself.
+      for (let p = o; p; p = p.parent) if (!p.visible) return;
       const key = `${o.geometry.uuid}:${o.material.uuid}`;
       if (!groups.has(key)) groups.set(key, { mesh: o, spots: [] });
       groups.get(key).spots.push({ local: o.matrixWorld.clone(), spin: wheels.has(o) });
@@ -39,7 +40,7 @@ class Fleet {
       if (paint) {
         cars.forEach((car, i) => spots.forEach((_, k) => im.setColorAt(i * spots.length + k, _c.setHSL(car.tint, car.tint > 0.5 ? 0.12 : 0.62, 0.32 + ((car.tint * 7) % 1) * 0.4))));
       }
-      scene.add(im);
+      scene.add(separateInstanced(im));
       return { im, spots };
     });
   }
@@ -94,6 +95,7 @@ export class CrowdView {
       im.castShadow = true;
       im.receiveShadow = true;
       im.frustumCulled = false;
+      im.userData.noMirror = true;
       scene.add(im);
       return im;
     };
@@ -118,7 +120,10 @@ export class CrowdView {
       _c.setScalar(0.45 + ((a.tint * 13) % 1) * 0.6);
       this.head.setColorAt(i, _c);
     });
+    _c.setScalar(1);
+    for (const m of [this.leg, this.legR]) for (let i = 0; i < n; i++) m.setColorAt(i, _c);
     this.all = [this.body, this.head, this.leg, this.legR, this.arm, this.armR];
+    for (const m of this.all) separateInstanced(m);
   }
 
   sync(active, groundAt) {

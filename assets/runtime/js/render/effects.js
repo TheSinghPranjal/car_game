@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { Pass, FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 
-const VERT = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }";
+export const VERT = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }";
 
-const VIEW_POS = `
+export const VIEW_POS = `
   uniform sampler2D tDepth; uniform mat4 invProj;
   vec3 viewPos(vec2 uv){
     vec4 p = invProj * vec4(vec3(uv, texture2D(tDepth, uv).r) * 2.0 - 1.0, 1.0);

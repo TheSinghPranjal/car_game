@@ -28,6 +28,13 @@ node tool/bake_textures.mjs          # assets/runtime/textures, after editing to
 node tool/render_art.mjs             # car and city pictures, after changing how the game looks
 ```
 
+## Frame rate
+
+```bash
+node tool/profile_runtime.mjs bench graphics=high times=day,night   # frame times and draw calls
+node tool/profile_runtime.mjs shots /tmp/rush times=6.4,noon,evening # pictures; a number is a clock hour
+```
+
 ## Android / iOS
 
 ```bash

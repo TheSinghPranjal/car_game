@@ -18,6 +18,9 @@ import { AtmosphereFx } from "./render/weather_fx.js";
 import { TrafficView, CrowdView } from "./render/movers.js";
 import { Traffic } from "./traffic.js";
 import { Crowd, crowdZones } from "./crowd.js";
+import { disposeInstanced } from "./render/geo.js";
+import { reflectWater } from "./render/water.js";
+import { showInMirror } from "./render/reflection.js";
 import { Studio } from "./render/studio.js";
 import { HudMap } from "./hud_map.js";
 import { LanLink } from "./lan.js";
@@ -74,6 +77,7 @@ let atmosphere = null;
 let teleported = true;
 let frameAvg = 1 / 60;
 let slowFor = 0;
+let easing = 0;
 
 function emit(type, payload = {}) {
   const msg = { v: CONTRACT, type, id: `${Date.now()}-${Math.random()}`, payload };
@@ -130,6 +134,10 @@ function clearWorld() {
   world?.dispose();
   disposePost(composer);
   composer = null;
+  atmosphere?.dispose();
+  atmosphere = null;
+  // Traffic and spectators; the world has already freed its own.
+  scene.traverse((o) => o.isInstancedMesh && disposeInstanced(o));
   scene.clear();
   studio = null;
   meshes = [];
@@ -169,7 +177,7 @@ async function launch(payload) {
     renderer.setRenderTarget(null);
     await compiled;
     if (id !== launchId) return;
-    drawFrame(0);
+    warmUp();
     last = performance.now();
     ready = true;
     emit("session.loaded", { sessionId: launchPayload.sessionId, mode });
@@ -179,6 +187,25 @@ async function launch(payload) {
   } finally {
     if (id === launchId) $("loading").style.display = "none";
   }
+}
+
+/** Draws everything once behind the loading screen, seen or not, so nothing reaches the GPU for the first time mid-race. */
+function warmUp() {
+  const hidden = [];
+  const culled = [];
+  scene.traverse((o) => {
+    if (!o.visible) hidden.push(o);
+    if (o.frustumCulled) culled.push(o);
+  });
+  for (const o of hidden) o.visible = true;
+  for (const o of culled) o.frustumCulled = false;
+  // A race that starts at noon still meets its first wet road at dusk.
+  if (composer?.mirror) composer.mirror.force = true;
+  drawFrame(0);
+  if (composer?.mirror) composer.mirror.force = false;
+  for (const o of hidden) o.visible = false;
+  for (const o of culled) o.frustumCulled = true;
+  drawFrame(0);
 }
 
 function build(payload) {
@@ -295,7 +322,10 @@ function build(payload) {
   }
 
   if (mode === "lan" && payload.lan?.url) LanLink.connect(payload.lan);
-  composer = createPost(renderer, scene, camera, graphics, { motionBlur: payload.motionBlur !== false });
+  composer = createPost(renderer, scene, camera, graphics, { lighting: world.lighting, headlight, motionBlur: payload.motionBlur !== false });
+  showInMirror(scene);
+  composer?.mirror?.track(world.root);
+  easing = 0;
   world.updateStreaming(cars[0].x, cars[0].z, Infinity);
   raceCam.snap(cars[0]);
   teleported = true;
@@ -644,16 +674,31 @@ function updateHud() {
   hudMap?.draw(cars, world.tokens);
 }
 
-/** Drops internal resolution when a device cannot keep up, instead of letting the race stutter. */
+/** Lowers quality a step at a time when a device cannot keep up, instead of letting the race stutter. */
 function adaptResolution(dt) {
   frameAvg += (dt - frameAvg) * 0.05;
-  slowFor = frameAvg > 1 / 42 ? slowFor + dt : 0;
-  if (slowFor < 2.5 || pixelRatio <= 0.6) return;
+  slowFor = frameAvg > 1 / 50 ? slowFor + dt : 0;
+  if (slowFor < 1.5) return;
   slowFor = 0;
-  pixelRatio = Math.max(0.6, pixelRatio * 0.82);
+  EASE[easing++]?.();
+}
+
+function dropResolution() {
+  pixelRatio = Math.max(0.6, pixelRatio * 0.85);
   renderer.setPixelRatio(pixelRatio);
   composer?.setPixelRatio(pixelRatio);
 }
+
+/** What to give up, in order, each time the frame rate stays low: the least noticeable first. */
+const EASE = [
+  dropResolution,
+  () => composer?.mirror && (composer.mirror.scale *= 0.6),
+  dropResolution,
+  () => composer?.shafts && (composer.shafts.enabled = false),
+  () => composer?.mirror && (composer.mirror.enabled = false),
+  dropResolution,
+  dropResolution,
+];
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -701,8 +746,13 @@ function drawFrame(live, now = performance.now()) {
     });
   }
   renderer.info.reset();
+  reflectWater(world.water, renderer, scene, camera);
   if (composer) {
-    composer.bloom.strength = 0.16 + world.lighting.state.glow * 0.42;
+    const { bloom, bloomFrom } = world.lighting.state;
+    composer.bloom.strength = bloom;
+    composer.bloom.threshold = bloomFrom;
+    const road = world.spline.sample(focus.along);
+    composer.mirror?.render({ x: road.x, y: world.roadHeight(focus.along) + world.roadLift, z: road.z }, road.tx, road.tz, (world.roadHeight(focus.along + 8) - world.roadHeight(focus.along)) / 8);
     if (composer.motionBlur) {
       composer.motionBlur.enabled = live > 0;
       const near = meshes.map((m, i) => ({ m, d: i ? m.position.distanceToSquared(camera.position) : -1 })).sort((a, b) => a.d - b.d).map((x) => x.m);
@@ -789,10 +839,12 @@ window.streetRushDebug = () => ({
   state: race?.state,
   hour: world?.lighting.hour,
   calls: renderer.info.render.calls,
+  triangles: renderer.info.render.triangles,
   modules: world?.moduleCount,
   probes: world?.gi.total,
   giSweeps: world?.gi.sweeps,
   pixelRatio,
+  easing,
   frameMs: frameAvg * 1000,
   cars: cars.map((c) => ({ name: c.name, x: c.x, y: c.y, z: c.z, yaw: c.yaw, speed: c.speed, total: c.progress.total, pitch: c.suspension.pitch, roll: c.suspension.roll, wheels: [...c.suspension.wheels], hits: c.collisions })),
   traffic: traffic?.cars.map((c) => ({ x: c.x, z: c.z, speed: c.speed })),

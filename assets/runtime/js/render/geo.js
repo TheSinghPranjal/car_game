@@ -248,6 +248,45 @@ const _q = new THREE.Quaternion();
 const _s = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 
+const twins = new WeakMap();
+const depthTwins = new Map();
+
+/**
+ * The copy of a material that instanced meshes draw with. One material shared by plain and
+ * instanced meshes makes three.js look its shader up again on every switch between them.
+ */
+export function instancedTwin(material) {
+  let twin = twins.get(material);
+  if (!twin) twins.set(material, (twin = material.clone()));
+  return twin;
+}
+
+/** Points an InstancedMesh at materials nothing else draws with, for the picture and for its shadow. */
+export function separateInstanced(mesh) {
+  const source = mesh.material;
+  mesh.material = instancedTwin(source);
+  const key = `${mesh.instanceColor ? 1 : 0}:${source.alphaTest > 0 ? source.uuid : ""}`;
+  if (!depthTwins.has(key)) {
+    depthTwins.set(key, new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaTest: source.alphaTest, map: source.alphaTest > 0 ? source.map : null }));
+  }
+  mesh.customDepthMaterial = depthTwins.get(key);
+  // A geometry object of its own, sharing the same buffers, keeps the GPU from rebinding every attribute on each draw.
+  const shell = new THREE.BufferGeometry();
+  Object.assign(shell.attributes, mesh.geometry.attributes);
+  shell.setIndex(mesh.geometry.index);
+  shell.boundingSphere = mesh.geometry.boundingSphere;
+  mesh.geometry = shell;
+  return mesh;
+}
+
+/** Frees an InstancedMesh made by `separateInstanced` but keeps the buffers other copies still use. */
+export function disposeInstanced(mesh) {
+  mesh.dispose();
+  mesh.geometry.attributes = {};
+  mesh.geometry.index = null;
+  mesh.geometry.dispose();
+}
+
 /**
  * Places many copies of a few parts. A part is a list of {geometry, material}
  * (what `partsOf` returns); each becomes one InstancedMesh, so thousands of
@@ -286,7 +325,7 @@ export class Instancer {
         mesh.receiveShadow = true;
         mesh.userData.sharedGeometry = true;
         mesh.computeBoundingSphere();
-        group.add(mesh);
+        group.add(separateInstanced(mesh));
       }
     }
     return group;

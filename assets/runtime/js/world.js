@@ -7,18 +7,20 @@ import { foliageParts } from "./render/foliage.js";
 import { buildFlowWater, updateWater } from "./render/water.js";
 import { layoutFor, lotsInChunk, onCityStreet, secondarySegments } from "./city_layout.js";
 import { buildBarrierRun, buildBollard, buildCheckpointGate, buildRoadSign, buildStartGantry } from "./render/props.js";
-import { Instancer, mergeStatic, partsOf } from "./render/geo.js";
+import { disposeInstanced, Instancer, mergeStatic, partsOf } from "./render/geo.js";
 import { getMaterial, updateSurfaces } from "./render/surfaces.js";
 import { ModularDistrict } from "./render/modular.js";
+import { Scenery } from "./render/scenery.js";
 import { buildGarage } from "./render/architecture.js";
 import { IrradianceVolume, installSurfaceShading } from "./render/gi.js";
+import { setRoadWetness } from "./render/reflection.js";
 import { laneLoop, trackLanes } from "./traffic.js";
 
 const PRESET = {
-  low: { chunk: 2, segs: 12, shadows: false, traffic: 4, crowd: 24, particles: 40, detail: false },
-  medium: { chunk: 3, segs: 16, shadows: false, traffic: 8, crowd: 60, particles: 80, detail: false },
-  high: { chunk: 4, segs: 20, shadows: true, traffic: 12, crowd: 140, particles: 140, detail: true },
-  ultra: { chunk: 5, segs: 24, shadows: true, traffic: 18, crowd: 220, particles: 200, detail: true },
+  low: { chunk: 2, segs: 12, shadows: false, traffic: 4, crowd: 24, particles: 40, detail: false, cover: 0 },
+  medium: { chunk: 3, segs: 16, shadows: true, traffic: 8, crowd: 60, particles: 80, detail: false, cover: 2 },
+  high: { chunk: 4, segs: 20, shadows: true, traffic: 12, crowd: 140, particles: 140, detail: true, cover: 5 },
+  ultra: { chunk: 5, segs: 24, shadows: true, traffic: 18, crowd: 220, particles: 200, detail: true, cover: 8 },
 };
 
 const CHUNK = 128;
@@ -62,6 +64,7 @@ export class World {
     scene.add(this.root);
     this.roadWidth = city.roadWidth || 12;
     this.half = this.roadWidth / 2;
+    this.roadLift = ROAD_LIFT;
     /** Furthest a car's centre may sit from the centreline before its flank meets the barrier. */
     this.trackLimit = this.half + BARRIER - 0.3 - 0.95;
     this.surface = track.surface || city.defaultSurface || "asphalt";
@@ -78,6 +81,7 @@ export class World {
     this._buildGates();
     this._buildLandmarks();
     this._buildDistrict();
+    this._buildScenery();
     if (city.water) this._buildWater();
     if (open) this.lanes = trackLanes(this.spline, this.roadWidth);
 
@@ -90,8 +94,10 @@ export class World {
       groundColor: city.ground,
       roadAt: (x, z) => this.spline.closest(x, z).distance < this.half || onCityStreet(city, x, z),
     });
+    /** How far the road gets wet after dark: soaked where it rains, damp in fog, never in the desert. */
+    this.damp = city.weather?.includes("rain") ? 0.9 : city.weather?.includes("fog") ? 0.6 : 0;
     this.gi.bake(this.lighting.state);
-    this._syncSurfaces();
+    this.syncSurfaces();
   }
 
   /* ------------------------------------------------------------ ground */
@@ -146,17 +152,19 @@ export class World {
   update(dt, focus, camera) {
     this.lighting.update(dt, focus, camera);
     updateWater(this.water, dt, this.lighting.state);
+    this.scenery.update(focus.x, focus.z);
     if (this.lighting.cycle) {
-      this._syncSurfaces();
+      this.syncSurfaces();
       this.gi.update(this.lighting.state);
     }
     for (const t of this.tokens) if (t.mesh.visible) t.mesh.rotation.y += dt * 2.4;
   }
 
-  _syncSurfaces() {
+  syncSurfaces() {
     const s = this.lighting.state;
     const lum = 0.2126 * s.skyBottom.r + 0.7152 * s.skyBottom.g + 0.0722 * s.skyBottom.b;
     updateSurfaces(s.glow, Math.min(1, 0.1 + lum * 1.1));
+    setRoadWetness(this.surface === "wet" ? 1 : this.surface === "ice" ? 0.75 : this.damp * smoothstep(0.15, 0.7, s.glow));
   }
 
   /** Builds nearby terrain, at most `limit` tiles per call so driving never hitches. */
@@ -177,7 +185,7 @@ export class World {
       if (Math.max(Math.abs(ix - cx), Math.abs(iz - cz)) <= r + 1) continue;
       this.root.remove(group);
       group.traverse((o) => {
-        if (o.isInstancedMesh) o.dispose();
+        if (o.isInstancedMesh) disposeInstanced(o);
         else if (o.geometry) o.geometry.dispose();
       });
       this.chunks.delete(key);
@@ -186,9 +194,11 @@ export class World {
 
   dispose() {
     this.gi.dispose();
+    this.lighting.dispose();
+    this.scene.remove(this.root);
     this.root.traverse((o) => {
-      if (o.isInstancedMesh) o.dispose();
-      if (o.geometry && !o.userData.sharedGeometry) o.geometry.dispose();
+      if (o.isInstancedMesh) disposeInstanced(o);
+      else if (o.geometry && !o.userData.sharedGeometry) o.geometry.dispose();
     });
   }
 
@@ -226,6 +236,7 @@ export class World {
     }
     const mesh = new THREE.Mesh(geo, material);
     mesh.receiveShadow = true;
+    mesh.userData.noMirror = true;
     return mesh;
   }
 
@@ -446,6 +457,21 @@ export class World {
     this.root.add(district.build());
   }
 
+  _buildScenery() {
+    this.scenery = new Scenery({
+      theme: this.city.theme,
+      points: this.roadPoints,
+      half: this.half,
+      seed: hashString(`${this.city.id}:${this.track.id}:scenery`),
+      density: this.preset.cover,
+      heightAt: (x, z) => this.height(x, z),
+      blocked: (x, z, r) => this.spline.closest(x, z).distance < this.half + 2.6 + r * 1.7 || this._wet(x, z)
+        || [[0, 0], [2.6, 0], [-2.6, 0], [0, 2.6], [0, -2.6]].some(([dx, dz]) => onCityStreet(this.city, x + dx, z + dz))
+        || this.boxes.some((b) => Math.hypot(b.x - x, b.z - z) < r + Math.hypot(b.w, b.d) * 0.5),
+    });
+    this.root.add(this.scenery.group);
+  }
+
   _buildWater() {
     const lake = LAKES[this.city.height];
     const reflective = this.graphics === "high" || this.graphics === "ultra";
@@ -492,6 +518,7 @@ export class World {
     const ground = new THREE.Mesh(geo, this.groundMat);
     ground.position.set(ox, 0, oz);
     ground.receiveShadow = true;
+    ground.userData.noMirror = true;
     group.add(ground);
 
     const rng = mulberry32(hashString(`${this.city.id}:green:${ix}:${iz}`));

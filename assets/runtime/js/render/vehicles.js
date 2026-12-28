@@ -1580,7 +1580,7 @@ function buildFlame(tips) {
     cone(0.085, 1.0, [1.8, 2.8, 3.6, 1], [0.2, 0.9, 3, 0.1]);
     flameGeometry = bag.build();
     flameMaterial = new THREE.MeshBasicMaterial({
-      vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
+      vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false,
     });
   }
   const flame = new THREE.Group();
@@ -1605,7 +1605,7 @@ let brakeMat = null;
 /** Soft red bloom laid over the tail lamps while braking. */
 function brakeMaterial() {
   brakeMat ??= new THREE.MeshBasicMaterial({
-    map: sharedAssets().footprint, color: new THREE.Color(3.2, 0.12, 0.06), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    map: sharedAssets().footprint, color: new THREE.Color(3.2, 0.12, 0.06), transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending,
   });
   return brakeMat;
 }

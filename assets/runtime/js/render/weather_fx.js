@@ -38,7 +38,14 @@ export class AtmosphereFx {
         depthWrite: false,
       }),
     );
+    this.points.userData.noMirror = true;
     scene.add(this.points);
+  }
+
+  dispose() {
+    this.points.geometry.dispose();
+    this.points.material.map.dispose();
+    this.points.material.dispose();
   }
 
   update(dt, origin) {

@@ -3,6 +3,8 @@ import { mulberry32 } from "../math.js";
 import { baked, surfaceMaps } from "./baked.js";
 import { TIME_PRESETS } from "./lighting.js";
 import { SIGN_RECTS } from "./sign_atlas.js";
+import { instancedTwin } from "./geo.js";
+import { installWetRoad } from "./reflection.js";
 
 /**
  * Shared material library for architecture and roadside props.
@@ -16,14 +18,14 @@ const materials = new Map();
 
 /** glow: 0 by day, 1 at night. sky: relative sky brightness for reflections. */
 export function updateSurfaces(glow, sky) {
-  for (const m of materials.values()) {
-    const e = m.userData.emissive;
-    if (e) {
-      const level = e[0] + (e[1] - e[0]) * glow;
-      if (m.isMeshBasicMaterial) m.color.setScalar(level);
-      else m.emissiveIntensity = level;
+  for (const source of materials.values()) {
+    const e = source.userData.emissive;
+    const level = e ? e[0] + (e[1] - e[0]) * glow : 0;
+    for (const m of [source, instancedTwin(source)]) {
+      if (e && m.isMeshBasicMaterial) m.color.setScalar(level);
+      else if (e) m.emissiveIntensity = level;
+      if (m.userData.env !== undefined) m.envMapIntensity = m.userData.env * sky;
     }
-    if (m.userData.env !== undefined) m.envMapIntensity = m.userData.env * sky;
   }
 }
 
@@ -134,13 +136,13 @@ function make(name) {
   if (kind === "road") {
     const look = ROAD_LOOK[style] || ROAD_LOOK.asphalt;
     const file = `road_${style in ROAD_LOOK ? style : "asphalt"}`;
-    return tag(
+    return installWetRoad(tag(
       standard(surfaceMaps(file, { bump: look.bump }), {
         emissive: 0xffffff, emissiveMap: baked(`${file}_glow`), side: THREE.DoubleSide,
         ...(look.ssr > 0.5 ? { envMap: sky(), envMapIntensity: 0.6 } : {}),
       }),
       { emissive: [0, 0.32], ssr: look.ssr },
-    );
+    ));
   }
   if (kind === "ground") return standard(surfaceMaps(`ground_${style}`));
   if (kind === "facade") {
