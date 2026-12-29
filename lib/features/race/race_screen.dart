@@ -214,9 +214,9 @@ class _RaceScreenState extends ConsumerState<RaceScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text('The race could not start', style: Rush.display),
+                      Text('The race could not start', style: context.rush.display),
                       const SizedBox(height: 8),
-                      Text(_error, style: Rush.small, maxLines: 4, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
+                      Text(_error, style: context.rush.small, maxLines: 4, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
                       const SizedBox(height: 18),
                       Row(
                         mainAxisSize: MainAxisSize.min,
@@ -258,7 +258,7 @@ class _Loading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: Rush.bg,
+      color: context.rush.bg,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -269,9 +269,9 @@ class _Loading extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: Rush.display.copyWith(fontSize: 42)),
+                Text(title, style: context.rush.display.copyWith(fontSize: 42)),
                 const SizedBox(height: 8),
-                Text(_tips[title.length % _tips.length], style: Rush.body),
+                Text(_tips[title.length % _tips.length], style: context.rush.body),
                 const SizedBox(height: 16),
                 const LinearProgressIndicator(minHeight: 3),
               ],

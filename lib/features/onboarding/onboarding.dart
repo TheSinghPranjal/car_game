@@ -46,22 +46,22 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('STREET RUSH 3D', style: Rush.display.copyWith(fontSize: 52)),
+                  Text('STREET RUSH 3D', style: context.rush.display.copyWith(fontSize: 52)),
                   const SizedBox(height: 10),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Image.asset('assets/branding/lazy_bear_club.png', width: 34, height: 34, errorBuilder: (_, _, _) => const SizedBox.shrink()),
                       const SizedBox(width: 10),
-                      const Text('by "The Lazy Bear Club"', style: Rush.body),
+                      Text('by "The Lazy Bear Club"', style: context.rush.body),
                     ],
                   ),
                   const SizedBox(height: 26),
                   if (error == null)
                     const SizedBox(width: 180, child: LinearProgressIndicator(minHeight: 3))
                   else ...[
-                    const Text('The game data could not be loaded.', style: Rush.body),
-                    Text(error, style: Rush.small, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    Text('The game data could not be loaded.', style: context.rush.body),
+                    Text(error, style: context.rush.small, maxLines: 2, overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 12),
                     RushButton('Try again', onPressed: () => ref.read(gameProvider.notifier).retryBoot()),
                   ],
@@ -121,8 +121,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             child: Column(
               children: [
                 Expanded(child: Center(child: CarArt(car.id, paint: paint))),
-                Text(car.name, style: Rush.title),
-                const Text('Your first car. Light, friendly, ready to upgrade.', style: Rush.small, textAlign: TextAlign.center),
+                Text(car.name, style: context.rush.title),
+                Text('Your first car. Light, friendly, ready to upgrade.', style: context.rush.small, textAlign: TextAlign.center),
                 const SizedBox(height: 16),
               ],
             ),
@@ -141,7 +141,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     decoration: const InputDecoration(labelText: 'Driver name', hintText: 'Rookie'),
                   ),
                   const SizedBox(height: 4),
-                  const Text('Car colour', style: Rush.strong),
+                  Text('Car colour', style: context.rush.strong),
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -157,8 +157,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               child: Container(
                                 width: 48,
                                 height: 48,
-                                decoration: BoxDecoration(shape: BoxShape.circle, color: hexColor(p), border: Border.all(width: 3, color: p == paint ? Rush.electric : Rush.line)),
-                                child: p == paint ? const Icon(Icons.check, size: 20) : null,
+                                decoration: BoxDecoration(shape: BoxShape.circle, color: hexColor(p), border: Border.all(width: 3, color: p == paint ? context.rush.electric : context.rush.line)),
+                                child: p == paint ? Icon(Icons.check, size: 20, color: context.rush.brightness == Brightness.dark ? null : (ThemeData.estimateBrightnessForColor(hexColor(p)) == Brightness.dark ? Colors.white : Colors.black)) : null,
                               ),
                             ),
                           ),
@@ -209,11 +209,11 @@ class TutorialScreen extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(icon, size: 38, color: Rush.electric),
+                            Icon(icon, size: 38, color: context.rush.electric),
                             const SizedBox(height: 12),
-                            Text(title, style: Rush.title),
+                            Text(title, style: context.rush.title),
                             const SizedBox(height: 6),
-                            Text(text, style: Rush.body),
+                            Text(text, style: context.rush.body),
                           ],
                         ),
                       ),

@@ -64,7 +64,7 @@ class _StudioViewState extends State<StudioView> {
             child: AnimatedOpacity(
               opacity: _loaded ? 0 : 1,
               duration: const Duration(milliseconds: 250),
-              child: ColoredBox(color: Rush.bg, child: Padding(padding: const EdgeInsets.all(12), child: Center(child: CarArt(widget.carId, paint: widget.look['paint'])))),
+              child: ColoredBox(color: context.rush.bg, child: Padding(padding: const EdgeInsets.all(12), child: Center(child: CarArt(widget.carId, paint: widget.look['paint'])))),
             ),
           ),
         ],

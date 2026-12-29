@@ -28,7 +28,18 @@ class LanHostServer {
     _server = await HttpServer.bind(InternetAddress.anyIPv4, LanProtocol.wsPort);
     _server!.listen((request) async {
       if (WebSocketTransformer.isUpgradeRequest(request)) {
-        final socket = await WebSocketTransformer.upgrade(request);
+        if (_clients.length >= LanProtocol.maxConnections) {
+          request.response.statusCode = HttpStatus.serviceUnavailable;
+          await request.response.close();
+          return;
+        }
+        final WebSocket socket;
+        try {
+          socket = await WebSocketTransformer.upgrade(request);
+        } catch (_) {
+          // Not a real WebSocket client; the transformer has already answered it.
+          return;
+        }
         _clients.add(socket);
         socket.listen(
           (raw) => _onMessage(socket, raw),
@@ -60,12 +71,15 @@ class LanHostServer {
   }
 
   void _onMessage(WebSocket socket, dynamic raw) {
+    if (raw is! String || raw.length > LanProtocol.maxMessage) return;
     try {
-      final msg = jsonDecode(raw as String) as Map<String, dynamic>;
+      final msg = jsonDecode(raw) as Map<String, dynamic>;
       switch (msg['type']) {
         case 'join':
           final player = LanPlayer.fromJson(Map<String, dynamic>.from(msg['player'] as Map));
-          if (!lobby.addPlayer(player)) {
+          // Nobody may take the seat of someone else, or the host would leave the grid when they hang up.
+          final taken = lobby.players.any((p) => p.id == player.id) && _members[socket] != player.id;
+          if (taken || !lobby.addPlayer(player)) {
             _send(socket, {'type': 'rejected', 'reason': lobby.started ? 'started' : 'full'});
             return;
           }

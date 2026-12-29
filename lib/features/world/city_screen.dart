@@ -62,7 +62,7 @@ class _CityScreenState extends ConsumerState<CityScreen> {
                           subtitle: career.raceLock(save, r) ??
                               '${modeNames[r.mode]}  ·  ${credits(r.purse)} CR  ·  ${save.raceRecords[r.id] == null ? 'Not raced yet' : 'Best P${save.raceRecords[r.id]!['bestPosition']}, ${raceTime(save.raceRecords[r.id]!['bestTimeMs'] as num?)}'}',
                           dimmed: !career.canEnter(save, r),
-                          leading: Icon(career.canEnter(save, r) ? modeIcons[r.mode] : Icons.lock, color: Rush.electric),
+                          leading: Icon(career.canEnter(save, r) ? modeIcons[r.mode] : Icons.lock, color: context.rush.electric),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [Difficulty(r.difficulty), const SizedBox(width: 8), MedalIcon(save.raceRecords[r.id]?['medal'] as String?)],
@@ -82,8 +82,8 @@ class _CityScreenState extends ConsumerState<CityScreen> {
               padding: const EdgeInsets.only(bottom: 14),
               children: [
                 const SizedBox(height: 12),
-                const Text('Free drive', style: Rush.title),
-                const Text('No race, open streets and traffic.', style: Rush.small),
+                Text('Free drive', style: context.rush.title),
+                Text('No race, open streets and traffic.', style: context.rush.small),
                 const SizedBox(height: 10),
                 for (final t in tracks)
                   Padding(
@@ -94,8 +94,8 @@ class _CityScreenState extends ConsumerState<CityScreen> {
                         children: [
                           SizedBox(width: 74, height: 54, child: TrackMap(t)),
                           const SizedBox(width: 10),
-                          Expanded(child: Text(t.name, style: Rush.strong)),
-                          const Icon(Icons.play_arrow, color: Rush.electric),
+                          Expanded(child: Text(t.name, style: context.rush.strong)),
+                          Icon(Icons.play_arrow, color: context.rush.electric),
                         ],
                       ),
                     ),

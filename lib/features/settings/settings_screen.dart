@@ -46,7 +46,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       selected: key == _section,
                       color: key == _section ? null : Colors.transparent,
                       onTap: () => setState(() => _section = key),
-                      child: Row(children: [Icon(icon, size: 20, color: key == _section ? Rush.electric : Rush.muted), const SizedBox(width: 10), Expanded(child: Text(label, style: Rush.strong))]),
+                      child: Row(children: [Icon(icon, size: 20, color: key == _section ? context.rush.electric : context.rush.muted), const SizedBox(width: 10), Expanded(child: Text(label, style: context.rush.strong))]),
                     ),
                   ),
               ],
@@ -59,6 +59,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               padding: const EdgeInsets.only(bottom: 20),
               children: switch (_section) {
                 _Section.graphics => const [
+                    _Pick('Theme', 'themeMode', {'system': 'System default', 'light': 'Light', 'dark': 'Dark'}, 'system', help: 'Menus only. Races always look the same.'),
                     _Pick('Quality', 'graphicsPreset', {'low': 'Low', 'medium': 'Medium', 'high': 'High', 'ultra': 'Ultra'}, 'high', help: 'Lower quality runs faster and saves battery.'),
                     _Toggle('Motion blur', 'motionBlur', 'Blurs the road at speed. High and ultra only.'),
                     _Pick('Races start at', 'timeOfDay', timeNames, 'day'),
@@ -87,9 +88,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ],
                 _Section.save => const [_SavePanel()],
                 _Section.about => [
-                    const Text('STREET RUSH 3D', style: Rush.display),
+                    Text('STREET RUSH 3D', style: context.rush.display),
                     const SizedBox(height: 6),
-                    const Text('Made by The Lazy Bear Club. Every car, city, rival and sound is original and fictional. Plays fully offline; nothing is sent anywhere.', style: Rush.body),
+                    Text('Made by The Lazy Bear Club. Every car, city, rival and sound is original and fictional. Plays fully offline; nothing is sent anywhere.', style: context.rush.body),
                     const SizedBox(height: 16),
                     Align(alignment: Alignment.centerLeft, child: RushButton('How to play', quiet: true, onPressed: () => open(context, const TutorialScreen(replay: true)))),
                     const SizedBox(height: 10),
@@ -116,7 +117,7 @@ class _Field extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [Text(label, style: Rush.strong), if (help != null) Text(help!, style: Rush.small), const SizedBox(height: 7), child],
+        children: [Text(label, style: context.rush.strong), if (help != null) Text(help!, style: context.rush.small), const SizedBox(height: 7), child],
       ),
     );
   }
@@ -163,7 +164,7 @@ class _Toggle extends ConsumerWidget {
       child: MergeSemantics(
         child: Row(
           children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: Rush.strong), Text(help, style: Rush.small)])),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: context.rush.strong), Text(help, style: context.rush.small)])),
             Switch(
               value: ref.watch(gameProvider).save!.settings[setting] != false,
               onChanged: (v) => ref.read(gameProvider.notifier).updateSettings({setting: v}),
@@ -218,10 +219,10 @@ class _SavePanel extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(save.profileName, style: Rush.title),
-        Text('${save.wins} wins, ${save.ownedCarIds.length} cars, ${credits(save.credits)} credits. Saved on this device after every race and purchase.', style: Rush.body),
+        Text(save.profileName, style: context.rush.title),
+        Text('${save.wins} wins, ${save.ownedCarIds.length} cars, ${credits(save.credits)} credits. Saved on this device after every race and purchase.', style: context.rush.body),
         if (save.recovered)
-          Padding(padding: const EdgeInsets.only(top: 10), child: Text('The last save was damaged, so the game went back to an earlier copy or started again.', style: Rush.body.copyWith(color: Rush.amber))),
+          Padding(padding: const EdgeInsets.only(top: 10), child: Text('The last save was damaged, so the game went back to an earlier copy or started again.', style: context.rush.body.copyWith(color: context.rush.amber))),
         const SizedBox(height: 20),
         RushButton(
           'Erase career',

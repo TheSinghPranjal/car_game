@@ -54,20 +54,20 @@ class WorldScreen extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(city.name, style: Rush.title),
-                          Text(city.tagline, style: Rush.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text(city.name, style: context.rush.title),
+                          Text(city.tagline, style: context.rush.small, maxLines: 1, overflow: TextOverflow.ellipsis),
                           const SizedBox(height: 10),
                           if (unlocked) ...[
-                            Meter(done, color: Rush.amber),
+                            Meter(done, color: context.rush.amber),
                             const SizedBox(height: 5),
-                            Text('$events events  ·  ${(done * 100).round()}% won', style: Rush.small),
+                            Text('$events events  ·  ${(done * 100).round()}% won', style: context.rush.small),
                           ] else
                             Row(
                               children: [
-                                const Icon(Icons.lock, size: 16, color: Rush.muted),
+                                Icon(Icons.lock, size: 16, color: context.rush.muted),
                                 const SizedBox(width: 6),
                                 Expanded(
-                                  child: Text('Opens at ${rank.name}, ${credits(rank.reputation)} REP', style: Rush.small.copyWith(color: Rush.snow)),
+                                  child: Text('Opens at ${rank.name}, ${credits(rank.reputation)} REP', style: context.rush.small.copyWith(color: context.rush.snow)),
                                 ),
                               ],
                             ),

@@ -44,7 +44,7 @@ class ResultsView extends ConsumerWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        const ColoredBox(color: Rush.bg),
+        ColoredBox(color: context.rush.bg),
         CityBackdrop(cityId, strength: 0.45),
         SafeArea(
           minimum: const EdgeInsets.fromLTRB(28, 18, 28, 18),
@@ -56,13 +56,13 @@ class ResultsView extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: Rush.title),
+                      Text(title, style: context.rush.title),
                       const SizedBox(height: 6),
                       Row(
                         children: [
                           Flexible(
                             child: FittedBox(
-                              child: Text(headline, style: Rush.display.copyWith(fontSize: 56, color: finished ? (position == 1 ? Rush.amber : Rush.snow) : Rush.red)),
+                              child: Text(headline, style: context.rush.display.copyWith(fontSize: 56, color: finished ? (position == 1 ? context.rush.amber : context.rush.snow) : context.rush.red)),
                             ),
                           ),
                           if (finished) ...[const SizedBox(width: 12), MedalIcon(result['medal'] as String?, size: 52)],
@@ -75,7 +75,7 @@ class ResultsView extends ConsumerWidget {
                         children: [
                           if (drift) Fact('Drift score', theme.credits((result['driftScore'] as num?) ?? 0)) else Fact('Time', raceTime(time)),
                           if (record)
-                            Fact('New best', oldBestMs == null ? 'First time' : '−${((oldBestMs! - time) / 1000).toStringAsFixed(2)} s', color: Rush.green)
+                            Fact('New best', oldBestMs == null ? 'First time' : '−${((oldBestMs! - time) / 1000).toStringAsFixed(2)} s', color: context.rush.green)
                           else if (oldBestMs != null && !drift)
                             Fact('Your best', raceTime(oldBestMs)),
                           Fact('Top speed', '${result['topSpeed'] ?? 0} km/h'),
@@ -98,7 +98,7 @@ class ResultsView extends ConsumerWidget {
                           if (outcome != null) ...[
                             Row(
                               children: [
-                                Expanded(child: Fact('Credits', '+${theme.credits(credits)}', color: Rush.amber)),
+                                Expanded(child: Fact('Credits', '+${theme.credits(credits)}', color: context.rush.amber)),
                                 Expanded(child: Fact('Reputation', '+${theme.credits(reputation)}')),
                               ],
                             ),
@@ -106,7 +106,7 @@ class ResultsView extends ConsumerWidget {
                             const RankProgress(),
                             const SizedBox(height: 14),
                           ],
-                          if (rankUp != null) InfoRow(title: 'Promoted to ${rankUp.name}', leading: const Icon(Icons.military_tech, color: Rush.amber)),
+                          if (rankUp != null) InfoRow(title: 'Promoted to ${rankUp.name}', leading: Icon(Icons.military_tech, color: context.rush.amber)),
                           for (final id in outcome?.unlockedCars ?? const <String>[])
                             InfoRow(title: '${catalog.car(id).name} is yours', subtitle: 'Waiting in the garage', leading: SizedBox(width: 92, height: 48, child: CarArt(id))),
                           for (final id in outcome?.unlockedCities ?? const <String>[])
@@ -115,7 +115,7 @@ class ResultsView extends ConsumerWidget {
                               leading: SizedBox(width: 92, height: 48, child: ClipRRect(borderRadius: BorderRadius.circular(6), child: CityArt(id))),
                             ),
                           for (final m in outcome?.messages.where((m) => !m.startsWith('Unlocked') && m != 'Victory purse') ?? const <String>[])
-                            InfoRow(title: m, leading: const Icon(Icons.check_circle, color: Rush.green)),
+                            InfoRow(title: m, leading: Icon(Icons.check_circle, color: context.rush.green)),
                         ],
                       ),
                     ),

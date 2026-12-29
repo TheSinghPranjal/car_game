@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:car_race/data/lan_race/lan_client.dart';
 import 'package:car_race/data/lan_race/lan_host_server_io.dart';
 import 'package:car_race/data/lan_race/lan_protocol.dart';
@@ -47,6 +49,35 @@ void main() {
     expect(lobby.players.map((p) => p.id), ['host']);
     expect(lobby.started, isFalse);
     await late.close();
+  });
+
+  test('strangers on the network cannot take the host seat or break the lobby', () async {
+    final lobby = LanLobby(hostName: 'Host')..addPlayer(_player('host'));
+    final server = LanHostServer(lobby);
+    await server.start();
+    addTearDown(server.stop);
+
+    final fake = LanClient();
+    await fake.connect('127.0.0.1', LanProtocol.wsPort);
+    final refused = fake.endStream.first;
+    fake.join(_player('host'));
+    expect(await refused, 'full');
+    await fake.close();
+
+    final raw = await WebSocket.connect('ws://127.0.0.1:${LanProtocol.wsPort}');
+    raw
+      ..add('not json')
+      ..add([1, 2, 3])
+      ..add('{"type":"join"}')
+      ..add('x' * (LanProtocol.maxMessage + 1));
+    await raw.close();
+
+    final friend = LanClient();
+    await friend.connect('127.0.0.1', LanProtocol.wsPort);
+    friend.join(_player('friend'));
+    await _until(() => lobby.players.length == 2);
+    expect(lobby.players.map((p) => p.id), ['host', 'friend']);
+    await friend.close();
   });
 
   test('the shared address is the hotspot, not mobile data or a VPN', () {

@@ -25,18 +25,17 @@ class LanClient {
     _channel = channel;
     channel.stream.listen((raw) {
       if (_lobbyCtrl.isClosed) return;
-      final Map<String, dynamic> msg;
       try {
-        msg = jsonDecode(raw as String) as Map<String, dynamic>;
+        final msg = jsonDecode(raw as String) as Map<String, dynamic>;
+        if (msg['type'] == 'lobby') {
+          _lobbyCtrl.add(LanLobby.fromJson(Map<String, dynamic>.from(msg['lobby'] as Map)));
+        } else if (msg['type'] == 'start') {
+          _startCtrl.add(LanLobby.fromJson(Map<String, dynamic>.from(msg['lobby'] as Map)));
+        } else if (msg['type'] == 'rejected') {
+          _endCtrl.add('${msg['reason']}');
+        }
       } catch (_) {
-        return;
-      }
-      if (msg['type'] == 'lobby') {
-        _lobbyCtrl.add(LanLobby.fromJson(Map<String, dynamic>.from(msg['lobby'] as Map)));
-      } else if (msg['type'] == 'start') {
-        _startCtrl.add(LanLobby.fromJson(Map<String, dynamic>.from(msg['lobby'] as Map)));
-      } else if (msg['type'] == 'rejected') {
-        _endCtrl.add('${msg['reason']}');
+        // Whatever sent this is not a Street Rush host.
       }
     }, onError: (_) {}, onDone: () {
       if (!_endCtrl.isClosed) _endCtrl.add('closed');

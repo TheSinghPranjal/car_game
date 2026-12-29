@@ -6,6 +6,12 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'runtime_asset_server.dart';
 import 'session_messages.dart';
 
+/// True for addresses on the runtime's own server: same scheme, host and port.
+bool isRuntimePage(String url, Uri page) {
+  final to = Uri.tryParse(url);
+  return to != null && to.scheme == page.scheme && to.host == page.host && to.port == page.port;
+}
+
 class RuntimeHost extends StatefulWidget {
   const RuntimeHost({super.key, required this.onMessage, required this.onReady});
   final void Function(SessionMessage message) onMessage;
@@ -59,8 +65,7 @@ class _RuntimeHostState extends State<RuntimeHost> {
       await controller.setNavigationDelegate(
         NavigationDelegate(
           // The runtime never leaves its own page.
-          onNavigationRequest: (request) =>
-              Uri.tryParse(request.url)?.host == page.host ? NavigationDecision.navigate : NavigationDecision.prevent,
+          onNavigationRequest: (request) => isRuntimePage(request.url, page) ? NavigationDecision.navigate : NavigationDecision.prevent,
           onWebResourceError: (error) {
             if (error.isForMainFrame ?? true) _fail(error.description);
           },

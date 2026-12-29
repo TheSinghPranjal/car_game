@@ -66,6 +66,7 @@ class PlayerSave {
         achievements: [],
         claimedResultIds: [],
         settings: {
+          'themeMode': 'system',
           'masterVolume': 0.7,
           'musicVolume': 0.35,
           'graphicsPreset': 'high',

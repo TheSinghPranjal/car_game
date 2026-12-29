@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 
 import 'data/catalog.dart';
 import 'data/player_save.dart';
@@ -7,11 +8,30 @@ import 'domain/career_service.dart';
 
 final catalogProvider = FutureProvider<GameCatalog>((ref) => GameCatalog.load());
 
-
 final saveRepoProvider = Provider<SaveRepository>((ref) => SaveRepository());
 
 final gameProvider = StateNotifierProvider<GameController, GameState>((ref) {
   return GameController(ref);
+});
+
+ThemeMode _themeMode(Object? setting) => ThemeMode.values.asNameMap()[setting] ?? ThemeMode.system;
+
+/// The saved theme, read before the first frame so the splash never flashes the wrong one.
+Future<ThemeMode> savedThemeMode(SaveRepository repo) async {
+  try {
+    return _themeMode((await repo.load()).settings['themeMode']);
+  } catch (_) {
+    // `boot` reads the save again and reports the problem on the splash screen.
+    return ThemeMode.system;
+  }
+}
+
+/// What the app opens with, until the save itself has loaded.
+final startThemeProvider = Provider<ThemeMode>((ref) => ThemeMode.system);
+
+final themeModeProvider = Provider<ThemeMode>((ref) {
+  final settings = ref.watch(gameProvider).save?.settings;
+  return settings == null ? ref.watch(startThemeProvider) : _themeMode(settings['themeMode']);
 });
 
 class GameState {

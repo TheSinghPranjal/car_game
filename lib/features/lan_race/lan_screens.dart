@@ -30,7 +30,7 @@ class LanHubScreen extends StatelessWidget {
                   child: SingleChildScrollView(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [Icon(icon, size: 36, color: Rush.electric), const SizedBox(height: 10), Text(title, style: Rush.title), const SizedBox(height: 6), Text(text, style: Rush.body)],
+                      children: [Icon(icon, size: 36, color: context.rush.electric), const SizedBox(height: 10), Text(title, style: context.rush.title), const SizedBox(height: 6), Text(text, style: context.rush.body)],
                     ),
                   ),
                 ),
@@ -162,7 +162,7 @@ class _LanHostScreenState extends ConsumerState<LanHostScreen> {
       return RushPage(
         title: 'Host a race',
         showWallet: false,
-        child: Center(child: _error == null ? const CircularProgressIndicator() : Text(_error!, style: Rush.body, textAlign: TextAlign.center)),
+        child: Center(child: _error == null ? const CircularProgressIndicator() : Text(_error!, style: context.rush.body, textAlign: TextAlign.center)),
       );
     }
     final tracks = catalog.tracks.where((t) => t.cityId == lobby.cityId).toList();
@@ -177,7 +177,7 @@ class _LanHostScreenState extends ConsumerState<LanHostScreen> {
             child: ListView(
               padding: const EdgeInsets.only(bottom: 14),
               children: [
-                const Text('City', style: Rush.strong),
+                Text('City', style: context.rush.strong),
                 const SizedBox(height: 6),
                 Choices<String>(
                   options: {for (final c in catalog.cities) c.id: c.name},
@@ -188,11 +188,11 @@ class _LanHostScreenState extends ConsumerState<LanHostScreen> {
                   }),
                 ),
                 const SizedBox(height: 14),
-                const Text('Track', style: Rush.strong),
+                Text('Track', style: context.rush.strong),
                 const SizedBox(height: 6),
                 Choices<String>(options: {for (final t in tracks) t.id: t.name}, value: lobby.trackId, onChanged: (v) => _change(() => lobby.trackId = v)),
                 SizedBox(height: 130, child: TrackMap(catalog.track(lobby.trackId))),
-                const Text('Time of day', style: Rush.strong),
+                Text('Time of day', style: context.rush.strong),
                 const SizedBox(height: 6),
                 Choices<String>(options: timeNames, value: lobby.timeOfDay, onChanged: (v) => _change(() => lobby.timeOfDay = v)),
               ],
@@ -204,10 +204,10 @@ class _LanHostScreenState extends ConsumerState<LanHostScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${lobby.players.length} of ${lobby.maxPlayers} racers', style: Rush.title),
+                Text('${lobby.players.length} of ${lobby.maxPlayers} racers', style: context.rush.title),
                 Text(
                   _server?.hostAddress == null ? 'Turn on your hotspot so friends can find you.' : 'Friends who cannot see you can type ${_server!.hostAddress}',
-                  style: Rush.small,
+                  style: context.rush.small,
                 ),
                 const SizedBox(height: 10),
                 Expanded(child: SingleChildScrollView(child: _Racers(lobby, (id) => catalog.car(id).name))),
@@ -348,8 +348,8 @@ class _LanJoinScreenState extends ConsumerState<LanJoinScreen> {
                   child: Column(
                     children: [
                       Expanded(child: TrackMap(catalog.track(lobby.trackId))),
-                      Text('${catalog.track(lobby.trackId).name}, ${catalog.city(lobby.cityId).name}', style: Rush.strong),
-                      Text('Waiting for ${lobby.hostName} to start', style: Rush.small),
+                      Text('${catalog.track(lobby.trackId).name}, ${catalog.city(lobby.cityId).name}', style: context.rush.strong),
+                      Text('Waiting for ${lobby.hostName} to start', style: context.rush.small),
                       const SizedBox(height: 14),
                     ],
                   ),
@@ -364,18 +364,18 @@ class _LanJoinScreenState extends ConsumerState<LanJoinScreen> {
                 Expanded(
                   child: ListView(
                     children: [
-                      const Text('Races nearby', style: Rush.title),
+                      Text('Races nearby', style: context.rush.title),
                       const SizedBox(height: 8),
                       if (_hosts.isEmpty)
-                        const Text(
+                        Text(
                           kIsWeb ? 'Finding races by itself needs the phone app. Type the host address instead.' : 'Looking… Make sure you are on the same hotspot or Wi-Fi as the host.',
-                          style: Rush.body,
+                          style: context.rush.body,
                         ),
                       for (final h in _hosts.values)
                         InfoRow(
                           title: h.hostName,
                           subtitle: '${h.players} of ${h.maxPlayers} racers',
-                          leading: const Icon(Icons.wifi_tethering, color: Rush.electric),
+                          leading: Icon(Icons.wifi_tethering, color: context.rush.electric),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: _joining ? null : () => _join(h.address, h.port),
                         ),
@@ -396,7 +396,7 @@ class _LanJoinScreenState extends ConsumerState<LanJoinScreen> {
                         ),
                         const SizedBox(height: 12),
                         RushButton(_joining ? 'Joining…' : 'Join', onPressed: _joining ? null : () => _join(_ip.text.trim(), LanProtocol.wsPort)),
-                        if (_notice != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_notice!, style: Rush.body.copyWith(color: Rush.amber))),
+                        if (_notice != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_notice!, style: context.rush.body.copyWith(color: context.rush.amber))),
                       ],
                     ),
                   ),

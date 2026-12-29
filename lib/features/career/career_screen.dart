@@ -111,14 +111,14 @@ class _Overview extends ConsumerWidget {
             Fact('Cities open', '${save.unlockedCityIds.length} of ${catalog.cities.length}'),
             Fact('Free drive', '${(save.freeDriveMeters / 1000).toStringAsFixed(1)} km'),
             for (final m in const ['gold', 'silver', 'bronze'])
-              Fact('${m[0].toUpperCase()}${m.substring(1)} medals', '${medals.where((x) => x == m).length}', color: MedalIcon.colors[m]!),
+              Fact('${m[0].toUpperCase()}${m.substring(1)} medals', '${medals.where((x) => x == m).length}', color: context.rush.medals[m]!),
           ],
         ),
         const SizedBox(height: 18),
         InfoRow(
           title: 'Next event: ${next.name}',
           subtitle: '${modeNames[next.mode]} in ${catalog.city(next.cityId).name}',
-          leading: Icon(modeIcons[next.mode], color: Rush.electric),
+          leading: Icon(modeIcons[next.mode], color: context.rush.electric),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => open(context, EventScreen(raceId: next.id)),
         ),
@@ -154,13 +154,13 @@ class _Cups extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        Expanded(child: Text(cup.name, style: Rush.strong)),
-                        Icon(next == null ? Icons.emoji_events : (locked ? Icons.lock : Icons.chevron_right), color: next == null ? Rush.amber : Rush.muted, size: 21),
+                        Expanded(child: Text(cup.name, style: context.rush.strong)),
+                        Icon(next == null ? Icons.emoji_events : (locked ? Icons.lock : Icons.chevron_right), color: next == null ? context.rush.amber : context.rush.muted, size: 21),
                       ],
                     ),
                     Text(
                       locked ? 'Opens at ${catalog.rank(cup.requiredRank).name}' : '${state?['points'] ?? 0} points  ·  Prize ${credits(cup.rewardCredits)} CR, ${cup.rewardRep} REP',
-                      style: Rush.small,
+                      style: context.rush.small,
                     ),
                     const SizedBox(height: 8),
                     for (final r in races)
@@ -168,10 +168,10 @@ class _Cups extends ConsumerWidget {
                         padding: const EdgeInsets.only(top: 3),
                         child: Row(
                           children: [
-                            Icon(done.contains(r.id) ? Icons.check_circle : Icons.circle_outlined, size: 16, color: done.contains(r.id) ? Rush.green : Rush.muted),
+                            Icon(done.contains(r.id) ? Icons.check_circle : Icons.circle_outlined, size: 16, color: done.contains(r.id) ? context.rush.green : context.rush.muted),
                             const SizedBox(width: 8),
-                            Expanded(child: Text(r.name, style: Rush.small.copyWith(color: Rush.snow))),
-                            if (!career.canEnter(save, r)) const Icon(Icons.lock, size: 14, color: Rush.muted),
+                            Expanded(child: Text(r.name, style: context.rush.small.copyWith(color: context.rush.snow))),
+                            if (!career.canEnter(save, r)) Icon(Icons.lock, size: 14, color: context.rush.muted),
                           ],
                         ),
                       ),
@@ -225,7 +225,7 @@ class _Missions extends ConsumerWidget {
     Widget row(MissionDef m, bool done, {bool daily = false}) => InfoRow(
           title: daily ? 'Today: ${m.name}' : m.name,
           subtitle: '${m.desc}\n${credits(m.credits)} CR, ${m.rep} REP',
-          leading: Icon(done ? Icons.check_circle : (daily ? Icons.today : Icons.circle_outlined), color: done ? Rush.green : Rush.amber),
+          leading: Icon(done ? Icons.check_circle : (daily ? Icons.today : Icons.circle_outlined), color: done ? context.rush.green : context.rush.amber),
         );
     return _Columns(
       children: [
@@ -255,7 +255,7 @@ class _Ranks extends ConsumerWidget {
               title: i == current ? '${rank.name} (you)' : rank.name,
               subtitle: ['${credits(rank.reputation)} REP', if (cities.isNotEmpty) 'Opens ${cities.join(' and ')}', if (cars > 0) '$cars cars for sale'].join('\n'),
               dimmed: i > current,
-              leading: Icon(i <= current ? Icons.military_tech : Icons.lock, color: i <= current ? Rush.amber : Rush.muted),
+              leading: Icon(i <= current ? Icons.military_tech : Icons.lock, color: i <= current ? context.rush.amber : context.rush.muted),
             );
           }(),
       ],
@@ -277,7 +277,7 @@ class _Awards extends ConsumerWidget {
             title: a.name,
             subtitle: '${a.desc}\n${credits(a.credits)} CR',
             dimmed: !save.achievements.contains(a.id),
-            leading: Icon(save.achievements.contains(a.id) ? Icons.emoji_events : Icons.lock_outline, color: Rush.amber),
+            leading: Icon(save.achievements.contains(a.id) ? Icons.emoji_events : Icons.lock_outline, color: context.rush.amber),
           ),
       ],
     );

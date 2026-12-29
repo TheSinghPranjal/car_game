@@ -23,6 +23,11 @@ void main() {
     expect(RuntimeAssetServer.assetKey('/js%2F..%2F..%2Fdata/cars.json'), isNull);
   });
 
+  test('holding a race control cannot select its text', () {
+    final css = File('assets/runtime/css/hud.css').readAsStringSync();
+    expect(RegExp(r'^html \{[^}]*-webkit-user-select: none;[^}]* user-select: none;', multiLine: true).hasMatch(css), isTrue);
+  });
+
   test('modules are served with a script type, and unknown files are 404', () async {
     final server = RuntimeAssetServer(bundle: _FakeBundle());
     final page = await server.start();

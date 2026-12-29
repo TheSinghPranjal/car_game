@@ -45,8 +45,8 @@ class _EventScreenState extends ConsumerState<EventScreen> {
             child: Column(
               children: [
                 Expanded(child: TrackMap(track)),
-                Text(track.name, style: Rush.strong),
-                Text('${catalog.city(race.cityId).name}${track.closed ? '  ·  ${race.laps} ${race.laps == 1 ? 'lap' : 'laps'}' : '  ·  Point to point'}', style: Rush.small),
+                Text(track.name, style: context.rush.strong),
+                Text('${catalog.city(race.cityId).name}${track.closed ? '  ·  ${race.laps} ${race.laps == 1 ? 'lap' : 'laps'}' : '  ·  Point to point'}', style: context.rush.small),
                 const SizedBox(height: 14),
               ],
             ),
@@ -60,15 +60,15 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                 Expanded(
                   child: ListView(
                     children: [
-                      Row(children: [Icon(modeIcons[race.mode], color: Rush.electric), const SizedBox(width: 8), Text(modeNames[race.mode] ?? race.mode, style: Rush.title), const SizedBox(width: 12), Difficulty(race.difficulty)]),
+                      Row(children: [Icon(modeIcons[race.mode], color: context.rush.electric), const SizedBox(width: 8), Text(modeNames[race.mode] ?? race.mode, style: context.rush.title), const SizedBox(width: 12), Difficulty(race.difficulty)]),
                       const SizedBox(height: 4),
-                      Text(modeRules[race.mode] ?? '', style: Rush.body.copyWith(color: Rush.muted)),
+                      Text(modeRules[race.mode] ?? '', style: context.rush.body.copyWith(color: context.rush.muted)),
                       const SizedBox(height: 12),
                       Wrap(
                         spacing: 26,
                         runSpacing: 8,
                         children: [
-                          Fact('Win', '${credits(race.purse)} CR', color: Rush.amber),
+                          Fact('Win', '${credits(race.purse)} CR', color: context.rush.amber),
                           Fact('Reputation', '+${race.reputation}'),
                           if (race.opponents > 0) Fact('Rivals', '${race.opponents}'),
                           if (race.timeLimitSec > 0) Fact('Time allowed', '${race.timeLimitSec} s'),
@@ -106,7 +106,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [Text(car.name, style: Rush.strong, maxLines: 1, overflow: TextOverflow.ellipsis), const Text('Change car', style: Rush.small)],
+                                children: [Text(car.name, style: context.rush.strong, maxLines: 1, overflow: TextOverflow.ellipsis), Text('Change car', style: context.rush.small)],
                               ),
                             ),
                           ],
@@ -124,7 +124,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                     ),
                   ],
                 ),
-                if (lock != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('$lock to enter.', style: Rush.small)),
+                if (lock != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('$lock to enter.', style: context.rush.small)),
                 const SizedBox(height: 14),
               ],
             ),

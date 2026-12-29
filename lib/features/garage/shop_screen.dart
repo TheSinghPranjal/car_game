@@ -32,7 +32,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
         children: [
           Row(
             children: [
-              Expanded(child: Choices<String>(options: {'all': 'All cars', ...categoryNames}, value: _category, onChanged: (c) => setState(() => _category = c))),
+              Expanded(child: Choices<String>(options: const {'all': 'All cars', ...categoryNames}, value: _category, onChanged: (c) => setState(() => _category = c))),
               const SizedBox(width: 8),
               RushButton('Upgrade ${active.name}', quiet: true, icon: Icons.build, onPressed: () => open(context, const GarageScreen(tab: GarageTab.upgrades))),
             ],
@@ -40,7 +40,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           const SizedBox(height: 10),
           Expanded(
             child: cars.isEmpty
-                ? const Center(child: Text('You own every car in this class.', style: Rush.body))
+                ? Center(child: Text('You own every car in this class.', style: context.rush.body))
                 : GridView.builder(
                     padding: const EdgeInsets.only(bottom: 14),
                     gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 250, mainAxisExtent: 170, crossAxisSpacing: 10, mainAxisSpacing: 10),
@@ -54,18 +54,18 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(child: Center(child: CarArt(car.id, locked: locked))),
-                            Text(car.name, style: Rush.strong),
+                            Text(car.name, style: context.rush.strong),
                             Row(
                               children: [
-                                Icon(locked ? Icons.lock : Icons.toll, size: 15, color: locked ? Rush.muted : Rush.amber),
+                                Icon(locked ? Icons.lock : Icons.toll, size: 15, color: locked ? context.rush.muted : context.rush.amber),
                                 const SizedBox(width: 5),
                                 Expanded(
                                   child: Text(
                                     locked ? catalog.rank(car.requiredRank).name : credits(car.price),
-                                    style: Rush.small.copyWith(color: locked ? Rush.muted : (save.credits >= car.price ? Rush.green : Rush.snow)),
+                                    style: context.rush.small.copyWith(color: locked ? context.rush.muted : (save.credits >= car.price ? context.rush.green : context.rush.snow)),
                                   ),
                                 ),
-                                Text(categoryNames[car.category]!, style: Rush.small),
+                                Text(categoryNames[car.category]!, style: context.rush.small),
                               ],
                             ),
                           ],

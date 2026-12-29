@@ -25,8 +25,8 @@ class HomeScreen extends ConsumerWidget {
 
     return Scaffold(
       body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF131D2E), Rush.bg]),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [context.rush.glow, context.rush.bg]),
         ),
         child: SafeArea(
           minimum: const EdgeInsets.fromLTRB(16, 10, 16, 12),
@@ -93,30 +93,30 @@ class _CarCard extends ConsumerWidget {
         onTap: () => open(context, const GarageScreen()),
         child: DecoratedBox(
           // A pool of light for the car to stand in.
-          decoration: const BoxDecoration(
-            gradient: RadialGradient(center: Alignment(0, 0.25), radius: 0.85, colors: [Color(0xFF33496B), Rush.panel]),
+          decoration: BoxDecoration(
+            gradient: RadialGradient(center: const Alignment(0, 0.25), radius: 0.85, colors: [context.rush.spotlight, context.rush.panel]),
           ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Your car', style: Rush.small),
-                Text(car.name, style: Rush.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text('Your car', style: context.rush.small),
+                Text(car.name, style: context.rush.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                 Expanded(child: Center(child: CarArt(car.id))),
                 Row(
                   children: [
                     Expanded(
                       child: Text(
                         '${performance.topKmh.round()} km/h top speed',
-                        style: Rush.small.copyWith(color: Rush.snow),
+                        style: context.rush.small.copyWith(color: context.rush.snow),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text('Open garage', style: Rush.small.copyWith(color: Rush.electric, fontWeight: FontWeight.w700)),
-                    const Icon(Icons.chevron_right, size: 18, color: Rush.electric),
+                    Text('Open garage', style: context.rush.small.copyWith(color: context.rush.electric, fontWeight: FontWeight.w700)),
+                    Icon(Icons.chevron_right, size: 18, color: context.rush.electric),
                   ],
                 ),
               ],
@@ -152,9 +152,9 @@ class _RaceCard extends ConsumerWidget {
               fit: StackFit.expand,
               children: [
                 CityArt(race.cityId),
-                const DecoratedBox(
+                DecoratedBox(
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x660A0E15), Color(0x330A0E15), Rush.panel], stops: [0, 0.3, 1]),
+                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [context.rush.cardVeil.$1, context.rush.cardVeil.$2, context.rush.panel], stops: const [0, 0.3, 1]),
                   ),
                 ),
                 Padding(
@@ -162,9 +162,9 @@ class _RaceCard extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(heading, style: Rush.small.copyWith(color: Rush.snow)),
+                      Text(heading, style: context.rush.small.copyWith(color: context.rush.snow)),
                       const Spacer(),
-                      Text(race.name, style: Rush.title.copyWith(fontSize: 24), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(race.name, style: context.rush.title.copyWith(fontSize: 24), maxLines: 1, overflow: TextOverflow.ellipsis),
                     ],
                   ),
                 ),
@@ -178,26 +178,26 @@ class _RaceCard extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Icon(modeIcons[race.mode], size: 17, color: Rush.electric),
+                    Icon(modeIcons[race.mode], size: 17, color: context.rush.electric),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: Text('${modeNames[race.mode]} in ${catalog.city(race.cityId).name}', style: Rush.strong, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      child: Text('${modeNames[race.mode]} in ${catalog.city(race.cityId).name}', style: context.rush.strong, maxLines: 1, overflow: TextOverflow.ellipsis),
                     ),
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(modeRules[race.mode] ?? '', style: Rush.small, maxLines: 2, overflow: TextOverflow.ellipsis),
+                Text(modeRules[race.mode] ?? '', style: context.rush.small, maxLines: 2, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 5),
                 Text.rich(
                   TextSpan(
                     text: 'Win ',
                     children: [
-                      TextSpan(text: '${credits(race.purse)} credits', style: const TextStyle(color: Rush.amber, fontWeight: FontWeight.w700)),
+                      TextSpan(text: '${credits(race.purse)} credits', style: TextStyle(color: context.rush.amber, fontWeight: FontWeight.w700)),
                       const TextSpan(text: ' and '),
-                      TextSpan(text: '${race.reputation} reputation', style: const TextStyle(color: Rush.green, fontWeight: FontWeight.w700)),
+                      TextSpan(text: '${race.reputation} reputation', style: TextStyle(color: context.rush.green, fontWeight: FontWeight.w700)),
                     ],
                   ),
-                  style: Rush.small.copyWith(color: Rush.snow),
+                  style: context.rush.small.copyWith(color: context.rush.snow),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -228,7 +228,7 @@ class _RankCard extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(save.profileName, style: Rush.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(save.profileName, style: context.rush.title, maxLines: 1, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 4),
               const RankProgress(),
             ],
@@ -257,12 +257,12 @@ class RankProgress extends ConsumerWidget {
       children: [
         Text(
           next == null ? rank.name : '${rank.name}  ·  ${credits(next.reputation - save.reputation)} reputation to ${next.name}',
-          style: Rush.small.copyWith(color: Rush.snow),
+          style: context.rush.small.copyWith(color: context.rush.snow),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: 5),
-        Meter(fill, color: Rush.green),
+        Meter(fill, color: context.rush.green),
       ],
     );
   }
@@ -287,14 +287,14 @@ class _Tab extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 21, color: Rush.electric),
+              Icon(icon, size: 21, color: context.rush.electric),
               const SizedBox(width: 7),
               Flexible(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(label, style: Rush.strong, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Text(caption, style: Rush.small.copyWith(fontSize: 11.5), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(label, style: context.rush.strong, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(caption, style: context.rush.small.copyWith(fontSize: 11.5), maxLines: 1, overflow: TextOverflow.ellipsis),
                   ],
                 ),
               ),

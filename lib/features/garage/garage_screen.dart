@@ -106,7 +106,7 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
     return Column(
       children: [
         const SizedBox(height: 8),
-        Choices<String>(options: {'owned': 'Owned', ...categoryNames}, value: _category, onChanged: (c) => setState(() => _category = c)),
+        Choices<String>(options: const {'owned': 'Owned', ...categoryNames}, value: _category, onChanged: (c) => setState(() => _category = c)),
         const SizedBox(height: 8),
         SizedBox(
           height: 72,
@@ -132,9 +132,9 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
                       children: [
                         CarArt(c.id, locked: !save.ownedCarIds.contains(c.id)),
                         if (c.id == save.activeCarId)
-                          const Align(alignment: Alignment.topRight, child: Icon(Icons.check_circle, size: 17, color: Rush.green))
+                          Align(alignment: Alignment.topRight, child: Icon(Icons.check_circle, size: 17, color: context.rush.green))
                         else if (!save.ownedCarIds.contains(c.id))
-                          const Align(alignment: Alignment.topRight, child: Icon(Icons.lock, size: 15, color: Rush.muted)),
+                          Align(alignment: Alignment.topRight, child: Icon(Icons.lock, size: 15, color: context.rush.muted)),
                       ],
                     ),
                   ),
@@ -169,8 +169,8 @@ class _CarPanel extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(car.name, style: Rush.display, maxLines: 1, overflow: TextOverflow.ellipsis),
-        Text('${categoryNames[car.category]}  ·  Rating ${p.rating}', style: Rush.small),
+        Text(car.name, style: context.rush.display, maxLines: 1, overflow: TextOverflow.ellipsis),
+        Text('${categoryNames[car.category]}  ·  Rating ${p.rating}', style: context.rush.small),
         const SizedBox(height: 10),
         Expanded(child: SingleChildScrollView(child: PerformanceBars(p))),
         if (!owned) ...[
@@ -180,7 +180,7 @@ class _CarPanel extends ConsumerWidget {
               if (prize != null) 'Or win ${prize.name} to get it free.',
               if (rankOk && short > 0) 'You need ${credits(short)} more credits.',
             ].join(' '),
-            style: Rush.small,
+            style: context.rush.small,
           ),
           const SizedBox(height: 8),
         ],
@@ -309,9 +309,9 @@ class _UpgradePanelState extends ConsumerState<_UpgradePanel> {
                     onTap: () => setState(() => _picked = c.id),
                     child: Column(
                       children: [
-                        Icon(_upgradeIcons[c.id], size: 23, color: c.id == _picked ? Rush.electric : Rush.snow),
+                        Icon(_upgradeIcons[c.id], size: 23, color: c.id == _picked ? context.rush.electric : context.rush.snow),
                         const SizedBox(height: 5),
-                        Meter((levels[c.id] ?? 0) / c.maxLevel, height: 4, color: Rush.amber),
+                        Meter((levels[c.id] ?? 0) / c.maxLevel, height: 4, color: context.rush.amber),
                       ],
                     ),
                   ),
@@ -321,8 +321,8 @@ class _UpgradePanelState extends ConsumerState<_UpgradePanel> {
           ],
         ),
         const SizedBox(height: 10),
-        Text('${cat.name}  ·  level $level of ${cat.maxLevel}', style: Rush.title),
-        Text(_upgradeEffects[cat.id] ?? '', style: Rush.small),
+        Text('${cat.name}  ·  level $level of ${cat.maxLevel}', style: context.rush.title),
+        Text(_upgradeEffects[cat.id] ?? '', style: context.rush.small),
         const SizedBox(height: 8),
         Expanded(
           child: SingleChildScrollView(
@@ -334,7 +334,7 @@ class _UpgradePanelState extends ConsumerState<_UpgradePanel> {
             ),
           ),
         ),
-        if (lock != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Next level needs ${lock.name} rank (${credits(lock.reputation)} REP).', style: Rush.small)),
+        if (lock != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Next level needs ${lock.name} rank (${credits(lock.reputation)} REP).', style: context.rush.small)),
         RushButton(
           maxed ? 'Fully upgraded' : 'Upgrade for ${credits(cost)}',
           expand: true,
@@ -354,7 +354,7 @@ class _UpgradePanelState extends ConsumerState<_UpgradePanel> {
                 },
         ),
         if (!maxed && lock == null && save.credits < cost)
-          Padding(padding: const EdgeInsets.only(top: 6), child: Text('You need ${credits(cost - save.credits)} more credits.', style: Rush.small)),
+          Padding(padding: const EdgeInsets.only(top: 6), child: Text('You need ${credits(cost - save.credits)} more credits.', style: context.rush.small)),
         const SizedBox(height: 12),
       ],
     );
@@ -407,13 +407,13 @@ class _StylePanel extends ConsumerWidget {
                     height: 44,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: c == '#000000' ? Rush.raised : hexColor(c),
+                      color: c == '#000000' ? context.rush.raised : hexColor(c),
                       border: Border.all(
                         width: 3,
-                        color: (look[kind] ?? '#000000').toUpperCase() == c.toUpperCase() ? Rush.electric : Rush.line,
+                        color: (look[kind] ?? '#000000').toUpperCase() == c.toUpperCase() ? context.rush.electric : context.rush.line,
                       ),
                     ),
-                    child: c == '#000000' ? const Icon(Icons.block, size: 20, color: Rush.muted) : null,
+                    child: c == '#000000' ? Icon(Icons.block, size: 20, color: context.rush.muted) : null,
                   ),
                 ),
               ),
@@ -437,7 +437,7 @@ class _StylePanel extends ConsumerWidget {
           },
         );
 
-    Widget heading(String text) => Padding(padding: const EdgeInsets.only(top: 14, bottom: 8), child: Text(text, style: Rush.strong));
+    Widget heading(String text) => Padding(padding: const EdgeInsets.only(top: 14, bottom: 8), child: Text(text, style: context.rush.strong));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -445,7 +445,7 @@ class _StylePanel extends ConsumerWidget {
         Expanded(
           child: ListView(
             children: [
-              const Text('Paint', style: Rush.strong),
+              Text('Paint', style: context.rush.strong),
               const SizedBox(height: 8),
               swatches('paint', paints),
               heading('Wheels'),

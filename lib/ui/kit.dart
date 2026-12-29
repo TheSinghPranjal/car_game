@@ -60,7 +60,7 @@ class RushPage extends StatelessWidget {
                       if (Navigator.canPop(context)) IconButton(tooltip: 'Back', icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.maybePop(context)),
                       const SizedBox(width: 4),
                       Expanded(
-                        child: Text(title, style: Rush.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        child: Text(title, style: context.rush.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
                       ...actions,
                       if (showWallet) const Wallet(),
@@ -92,10 +92,10 @@ class Wallet extends ConsumerWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.toll, color: Rush.amber, size: 20),
+          Icon(Icons.toll, color: context.rush.amber, size: 20),
           const SizedBox(width: 6),
-          Text(credits(save.credits), style: Rush.strong.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
-          if (labelled) const Text(' credits', style: Rush.small),
+          Text(credits(save.credits), style: context.rush.strong.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+          if (labelled) Text(' credits', style: context.rush.small),
         ],
       ),
     );
@@ -116,8 +116,8 @@ class RushButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
-    final fill = !enabled || quiet ? Rush.raised : (danger ? Rush.red : Rush.electric);
-    final ink = !enabled ? Rush.muted : (quiet ? Rush.snow : (danger ? Colors.white : Rush.bg));
+    final fill = !enabled || quiet ? context.rush.raised : (danger ? context.rush.red : context.rush.electric);
+    final ink = !enabled ? context.rush.muted : (quiet ? context.rush.snow : (danger ? Colors.white : context.rush.bg));
     return Semantics(
       container: true,
       button: true,
@@ -186,10 +186,10 @@ class Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: color ?? (selected ? Rush.raised : Rush.panel),
+      color: color ?? (selected ? context.rush.raised : context.rush.panel),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Rush.radius),
-        side: selected ? const BorderSide(color: Rush.electric, width: 2) : BorderSide.none,
+        side: selected ? BorderSide(color: context.rush.electric, width: 2) : BorderSide.none,
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -222,7 +222,7 @@ class Choices<T> extends StatelessWidget {
                   selected: key == value,
                   button: true,
                   child: Material(
-                    color: key == value ? Rush.electric : Rush.raised,
+                    color: key == value ? context.rush.electric : context.rush.raised,
                     borderRadius: BorderRadius.circular(8),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
@@ -233,7 +233,7 @@ class Choices<T> extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         child: Text(
                           label,
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: key == value ? Rush.bg : Rush.snow),
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: key == value ? context.rush.bg : context.rush.snow),
                         ),
                       ),
                     ),
@@ -248,12 +248,12 @@ class Choices<T> extends StatelessWidget {
 }
 
 class Meter extends StatelessWidget {
-  const Meter(this.value, {super.key, this.color = Rush.electric, this.preview, this.height = 6});
+  const Meter(this.value, {super.key, this.color, this.preview, this.height = 6});
   final double value;
 
   /// Where the bar would end after a purchase.
   final double? preview;
-  final Color color;
+  final Color? color;
   final double height;
 
   @override
@@ -269,9 +269,9 @@ class Meter extends StatelessWidget {
         height: height,
         child: Stack(
           children: [
-            const ColoredBox(color: Rush.line, child: SizedBox.expand()),
-            if (preview != null) bar(preview!, Rush.green),
-            bar(value, color),
+            ColoredBox(color: context.rush.line, child: const SizedBox.expand()),
+            if (preview != null) bar(preview!, context.rush.green),
+            bar(value, color ?? context.rush.electric),
           ],
         ),
       ),
@@ -295,10 +295,10 @@ class StatRow extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(label, style: Rush.small)),
+              Expanded(child: Text(label, style: context.rush.small)),
               Text(
                 value,
-                style: Rush.small.copyWith(color: Rush.snow, fontWeight: FontWeight.w700),
+                style: context.rush.small.copyWith(color: context.rush.snow, fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -311,10 +311,10 @@ class StatRow extends StatelessWidget {
 }
 
 class Fact extends StatelessWidget {
-  const Fact(this.label, this.value, {super.key, this.color = Rush.snow});
+  const Fact(this.label, this.value, {super.key, this.color});
   final String label;
   final String value;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -322,8 +322,8 @@ class Fact extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(value, style: Rush.title.copyWith(color: color), maxLines: 1),
-        Text(label, style: Rush.small, maxLines: 1),
+        Text(value, style: context.rush.title.copyWith(color: color), maxLines: 1),
+        Text(label, style: context.rush.small, maxLines: 1),
       ],
     );
   }
@@ -342,7 +342,7 @@ class Difficulty extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (var i = 0; i < 5; i++) Container(width: 5, height: 13, margin: const EdgeInsets.only(right: 3), color: i < level ? (level >= 4 ? Rush.red : Rush.amber) : Rush.line),
+          for (var i = 0; i < 5; i++) Container(width: 5, height: 13, margin: const EdgeInsets.only(right: 3), color: i < level ? (level >= 4 ? context.rush.red : context.rush.amber) : context.rush.line),
         ],
       ),
     );
@@ -354,14 +354,12 @@ class MedalIcon extends StatelessWidget {
   final String? medal;
   final double size;
 
-  static const colors = {'gold': Color(0xFFFFC83D), 'silver': Color(0xFFC9D3E0), 'bronze': Color(0xFFD08A54)};
-
   @override
   Widget build(BuildContext context) {
-    final color = colors[medal];
+    final color = context.rush.medals[medal];
     return Semantics(
       label: color == null ? 'No medal' : '$medal medal',
-      child: Icon(color == null ? Icons.circle_outlined : Icons.workspace_premium, color: color ?? Rush.line, size: size),
+      child: Icon(color == null ? Icons.circle_outlined : Icons.workspace_premium, color: color ?? context.rush.line, size: size),
     );
   }
 }
@@ -391,8 +389,8 @@ class InfoRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: Rush.strong),
-                    if (subtitle != null) Text(subtitle!, style: Rush.small),
+                    Text(title, style: context.rush.strong),
+                    if (subtitle != null) Text(subtitle!, style: context.rush.small),
                   ],
                 ),
               ),

@@ -1,4 +1,6 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #070b10; font-family: "Segoe UI", sans-serif; touch-action: none; }
+/* Holding a pedal must never select its label, which opens the phone's copy menu over the controls. */
+html { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 #view { width: 100%; height: 100%; display: block; }
 #hud { display: none; position: absolute; inset: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); pointer-events: none; color: #e8eef7; }
 #hud { --hud: 1; text-shadow: 0 1px 3px rgba(0,0,0,.7); font-variant-numeric: tabular-nums; }

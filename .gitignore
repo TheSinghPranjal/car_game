@@ -53,3 +53,13 @@ key.properties
 **/GoogleService-Info.plist
 **/service-account*.json
 **/*credentials*.json
+
+# Secrets that must never be committed
+.env
+.env.*
+!.env.example
+*.pem
+*.p8
+*.p12
+*.pfx
+*.key

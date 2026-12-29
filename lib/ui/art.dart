@@ -136,9 +136,9 @@ class CityArt extends StatelessWidget {
       'assets/images/cities/$cityId.webp',
       fit: BoxFit.cover,
       alignment: const Alignment(0, -0.6),
-      color: locked ? const Color(0xB30A0E15) : null,
+      color: locked ? context.rush.lockTint : null,
       colorBlendMode: locked ? BlendMode.srcATop : null,
-      errorBuilder: (_, _, _) => const ColoredBox(color: Rush.raised),
+      errorBuilder: (_, _, _) => ColoredBox(color: context.rush.raised),
     );
   }
 }
@@ -155,9 +155,9 @@ class CityBackdrop extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         Opacity(opacity: strength, child: CityArt(cityId)),
-        const DecoratedBox(
+        DecoratedBox(
           decoration: BoxDecoration(
-            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x990A0E15), Color(0x330A0E15), Rush.bg], stops: [0, 0.35, 0.95]),
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [context.rush.veil.$1, context.rush.veil.$2, context.rush.bg], stops: const [0, 0.35, 0.95]),
           ),
         ),
       ],
@@ -167,18 +167,17 @@ class CityBackdrop extends StatelessWidget {
 
 /// The route as driven, with the start marked.
 class TrackMap extends StatelessWidget {
-  const TrackMap(this.track, {super.key, this.color = Rush.electric});
+  const TrackMap(this.track, {super.key});
   final TrackDef track;
-  final Color color;
 
   @override
-  Widget build(BuildContext context) => Semantics(label: 'Map of ${track.name}', child: CustomPaint(painter: _TrackPainter(track, color), child: const SizedBox.expand()));
+  Widget build(BuildContext context) => Semantics(label: 'Map of ${track.name}', child: CustomPaint(painter: _TrackPainter(track, context.rush), child: const SizedBox.expand()));
 }
 
 class _TrackPainter extends CustomPainter {
-  _TrackPainter(this.track, this.color);
+  _TrackPainter(this.track, this.rush);
   final TrackDef track;
-  final Color color;
+  final RushPalette rush;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -218,12 +217,12 @@ class _TrackPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..color = c;
     canvas
-      ..drawPath(path, stroke(11, Rush.line))
-      ..drawPath(path, stroke(4, color))
-      ..drawCircle(o.first, 6, Paint()..color = Rush.snow);
-    if (!track.closed) canvas.drawCircle(o.last, 6, Paint()..color = Rush.red);
+      ..drawPath(path, stroke(11, rush.line))
+      ..drawPath(path, stroke(4, rush.electric))
+      ..drawCircle(o.first, 6, Paint()..color = rush.snow);
+    if (!track.closed) canvas.drawCircle(o.last, 6, Paint()..color = rush.red);
   }
 
   @override
-  bool shouldRepaint(_TrackPainter old) => old.track != track || old.color != color;
+  bool shouldRepaint(_TrackPainter old) => old.track != track || old.rush != rush;
 }

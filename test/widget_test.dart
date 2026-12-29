@@ -32,7 +32,7 @@ void main() {
     catalog = await GameCatalog.load();
   });
 
-  Future<ProviderContainer> show(WidgetTester tester, Widget? page, {Size size = phone, PlayerSave? save}) async {
+  Future<ProviderContainer> show(WidgetTester tester, Widget? page, {Size size = phone, PlayerSave? save, RushPalette palette = RushPalette.dark}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -51,7 +51,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(container.read(gameProvider).save, isNotNull);
-    await tester.pumpWidget(UncontrolledProviderScope(container: container, child: MaterialApp(theme: Rush.theme(), home: page)));
+    await tester.pumpWidget(UncontrolledProviderScope(container: container, child: MaterialApp(theme: Rush.theme(palette), home: page)));
     await tester.pump(const Duration(milliseconds: 400));
     return container;
   }
@@ -112,6 +112,10 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+    testWidgets('$name fits in the light theme', (tester) async {
+      await show(tester, page(), save: driver(), palette: RushPalette.light);
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets('home explains the next race and leads to it', (tester) async {
