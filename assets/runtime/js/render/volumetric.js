@@ -2,11 +2,12 @@ import * as THREE from "three";
 import { Pass, FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { VERT, VIEW_POS } from "./effects.js";
 
-const MAX_LAMPS = 8;
+const MAX_LAMPS = 12;
 
 /**
  * Light you can see in the air. Rays are marched at half resolution through the sun's
  * shadow map, so buildings and trees cut real shafts, and through the headlight cone.
+ * Thin mist lies on the ground from dusk to morning.
  * Street lamps use the exact integral for a point light, so they cost no steps.
  */
 export class VolumetricPass extends Pass {
@@ -29,6 +30,7 @@ export class VolumetricPass extends Pass {
         lampCount: { value: 0 }, lamps: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4()) },
         lampLight: { value: new THREE.Color(1, 0.72, 0.42) },
         headPos: { value: new THREE.Vector3() }, headDir: { value: new THREE.Vector3(0, 0, 1) }, headPower: { value: 0 },
+        mist: { value: new THREE.Color() }, mistFloor: { value: 0 }, drift: { value: 0 },
       },
       vertexShader: VERT,
       fragmentShader: `
@@ -37,6 +39,8 @@ export class VolumetricPass extends Pass {
         uniform sampler2D tShadow; uniform float hasShadow; uniform mat4 shadowMatrix; uniform mat4 camWorld;
         uniform vec3 sunDir; uniform vec3 sunLight; uniform vec3 lampLight; uniform vec4 lamps[MAX_LAMPS]; uniform int lampCount;
         uniform vec3 headPos; uniform vec3 headDir; uniform float headPower;
+        uniform vec3 mist; uniform float mistFloor; uniform float drift;
+        float curl(vec2 p){ return 0.5 + 0.25 * (sin(p.x + 1.7 * sin(p.y * 0.7 + drift)) + sin(p.y * 1.3 - drift * 0.8 + 1.4 * sin(p.x * 0.6))); }
         ${VIEW_POS}
         void main(){
           vec3 P = viewPos(vUv);
@@ -47,6 +51,7 @@ export class VolumetricPass extends Pass {
           float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           float sun = 0.0;
           float beam = 0.0;
+          float haze = 0.0;
           for (int i = 0; i < STEPS; i++) {
             // Steps bunch up near the camera, where shafts and beams show most detail.
             float a = float(i) / float(STEPS);
@@ -61,6 +66,7 @@ export class VolumetricPass extends Pass {
               if (s.x > 0.0 && s.x < 1.0 && s.y > 0.0 && s.y < 1.0 && s.z < 1.0) lit = step(s.z - 0.002, unpackRGBAToDepth(texture2D(tShadow, s.xy)));
             }
             sun += lit * width * exp(-t * 0.012);
+            haze += width * exp(-max(p.y - mistFloor, 0.0) * 0.75) * (0.25 + curl(p.xz * 0.11));
             vec3 q = p - headPos;
             float ahead = dot(q, headDir);
             if (headPower > 0.0 && ahead > 0.0 && ahead < 32.0) {
@@ -71,7 +77,7 @@ export class VolumetricPass extends Pass {
           float c = dot(ray, sunDir);
           // Haze scatters mostly forwards, so shafts are strongest looking towards the light.
           float phase = 0.03 + 0.05 / pow(1.3 - 1.1 * c, 1.5);
-          vec3 light = sunLight * sun * phase * 0.022 + vec3(1.0, 0.94, 0.82) * beam * headPower;
+          vec3 light = sunLight * sun * phase * 0.022 + vec3(1.0, 0.94, 0.82) * beam * headPower + mist * (1.0 - exp(-haze * 0.035));
           for (int i = 0; i < MAX_LAMPS; i++) {
             if (i >= lampCount) break;
             vec3 v = origin - lamps[i].xyz;
@@ -118,7 +124,7 @@ export class VolumetricPass extends Pass {
   }
 
   render(renderer, _writeBuffer, readBuffer) {
-    const { sun, state, pool } = this.lighting;
+    const { sun, state, nearLamps } = this.lighting;
     const u = this.march.uniforms;
     u.invProj.value.copy(this.camera.projectionMatrixInverse);
     u.camWorld.value.copy(this.camera.matrixWorld);
@@ -128,11 +134,14 @@ export class VolumetricPass extends Pass {
     u.sunDir.value.copy(state.sunDir);
     u.sunLight.value.copy(state.sunColor).multiplyScalar(state.sunIntensity * state.shafts);
     let n = 0;
-    for (const l of pool) if (l.intensity > 0 && n < MAX_LAMPS) u.lamps.value[n++].set(l.position.x, l.position.y, l.position.z, l.intensity * 0.0032);
+    for (const { l, fade } of nearLamps) if (n < MAX_LAMPS && fade * state.glow > 0) u.lamps.value[n++].set(l.x, l.y, l.z, 0.105 * state.glow * fade);
     u.lampCount.value = n;
     u.headPos.value.copy(this.headlight.position);
     u.headDir.value.subVectors(this.headlight.target.position, this.headlight.position).normalize();
-    u.headPower.value = 0.035 * state.glow;
+    u.headPower.value = 0.05 * state.glow;
+    u.mist.value.copy(state.fog).multiplyScalar(state.mist);
+    u.mistFloor.value = this.headlight.position.y - 0.8;
+    u.drift.value = this.lighting.dome.material.uniforms.time.value * 0.35;
 
     this.quad.material = this.march;
     renderer.setRenderTarget(this.target);

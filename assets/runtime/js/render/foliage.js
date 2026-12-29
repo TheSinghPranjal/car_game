@@ -25,7 +25,7 @@ function branch(b, from, dir, length, radius, depth, rng) {
   const tip = from.clone().addScaledVector(dir, length);
   b.beam(getMaterial("bark"), from.toArray(), tip.toArray(), radius * 2, 0xffffff);
   if (depth === 0) {
-    const tone = [0x4a8a40, 0x3d7a3a, 0x5a9446][Math.floor(rng() * 3)];
+    const tone = [0x86c268, 0x74b05c, 0x9acb72][Math.floor(rng() * 3)];
     for (let i = 0; i < 4; i++) {
       const a = rng() * Math.PI;
       const r = 1 + rng() * 0.5;

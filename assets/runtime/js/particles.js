@@ -6,7 +6,11 @@ function rgb(hex) {
   return colorCache.get(hex);
 }
 
-/** Smoke, dust, spray and nitro: soft round puffs that grow and fade, each with its own colour. */
+/**
+ * Smoke, dust, spray and nitro: soft round puffs that grow and fade, each with its own colour.
+ * An object pool: every puff exists from the start, `burst` reuses the oldest, and nothing is
+ * allocated while driving. With no puff in the air it neither uploads nor draws.
+ */
 export class ParticlePool {
   constructor(scene, count) {
     this.count = count;
@@ -51,25 +55,52 @@ export class ParticlePool {
     scene.add(this.points);
   }
 
+  dispose() {
+    this.points.geometry.dispose();
+    this.points.material.dispose();
+  }
+
   burst(x, y, z, n, hex = "#dddddd") {
     const c = rgb(hex);
+    const { positions, colors, vel } = this;
     for (let i = 0; i < n; i++) {
-      const id = this.idx++ % this.count;
-      this.positions.set([x + (Math.random() - 0.5) * 1.2, y, z + (Math.random() - 0.5) * 1.2], id * 3);
-      this.colors.set([c.r, c.g, c.b], id * 3);
-      this.vel.set([(Math.random() - 0.5) * 2, 0.3 + Math.random() * 1.2, (Math.random() - 0.5) * 2], id * 3);
+      const id = this.idx;
+      this.idx = (id + 1) % this.count;
+      const k = id * 3;
+      positions[k] = x + (Math.random() - 0.5) * 1.2;
+      positions[k + 1] = y;
+      positions[k + 2] = z + (Math.random() - 0.5) * 1.2;
+      colors[k] = c.r;
+      colors[k + 1] = c.g;
+      colors[k + 2] = c.b;
+      vel[k] = (Math.random() - 0.5) * 2;
+      vel[k + 1] = 0.3 + Math.random() * 1.2;
+      vel[k + 2] = (Math.random() - 0.5) * 2;
       this.life[id] = 0.6 + Math.random() * 0.5;
       this.age[id] = 0;
     }
+    this.fresh = true;
   }
 
   update(dt, light = 1) {
     this.points.material.uniforms.light.value = light;
+    const { positions, vel, age, life } = this;
+    let alive = 0;
     for (let i = 0; i < this.count; i++) {
-      if (this.age[i] >= 1) continue;
-      this.age[i] = Math.min(1, this.age[i] + dt / this.life[i]);
-      for (let k = 0; k < 3; k++) this.positions[i * 3 + k] += this.vel[i * 3 + k] * dt;
+      if (age[i] >= 1) continue;
+      age[i] = Math.min(1, age[i] + dt / life[i]);
+      if (age[i] < 1) alive += 1;
+      const k = i * 3;
+      positions[k] += vel[k] * dt;
+      positions[k + 1] += vel[k + 1] * dt;
+      positions[k + 2] += vel[k + 2] * dt;
     }
-    for (const a of ["position", "color", "age"]) this.points.geometry.attributes[a].needsUpdate = true;
+    this.alive = alive;
+    this.points.visible = alive > 0;
+    if (!alive) return;
+    const { position, color, age: ages } = this.points.geometry.attributes;
+    position.needsUpdate = ages.needsUpdate = true;
+    if (this.fresh) color.needsUpdate = true;
+    this.fresh = false;
   }
 }

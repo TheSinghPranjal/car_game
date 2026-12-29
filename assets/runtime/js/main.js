@@ -15,7 +15,7 @@ import { GameAudio } from "./audio.js";
 import { ParticlePool } from "./particles.js";
 import { createPost, disposePost } from "./render/post.js";
 import { AtmosphereFx } from "./render/weather_fx.js";
-import { TrafficView, CrowdView } from "./render/movers.js";
+import { TrafficView, CrowdView, seesCar } from "./render/movers.js";
 import { Traffic } from "./traffic.js";
 import { Crowd, crowdZones } from "./crowd.js";
 import { disposeInstanced } from "./render/geo.js";
@@ -78,6 +78,8 @@ let teleported = true;
 let frameAvg = 1 / 60;
 let slowFor = 0;
 let easing = 0;
+/** True while `warmUp` draws: nitro flames and brake lights must show then, or their shaders compile at the first use. */
+let warming = false;
 
 function emit(type, payload = {}) {
   const msg = { v: CONTRACT, type, id: `${Date.now()}-${Math.random()}`, payload };
@@ -136,6 +138,8 @@ function clearWorld() {
   composer = null;
   atmosphere?.dispose();
   atmosphere = null;
+  particles?.dispose();
+  particles = null;
   // Traffic and spectators; the world has already freed its own.
   scene.traverse((o) => o.isInstancedMesh && disposeInstanced(o));
   scene.clear();
@@ -172,6 +176,7 @@ async function launch(payload) {
     }
     await bakedReady(renderer);
     if (id !== launchId) return;
+    world.prepare(renderer);
     renderer.setRenderTarget(composer ? composer.passes[0].target : null);
     const compiled = renderer.compileAsync(scene, camera);
     renderer.setRenderTarget(null);
@@ -201,7 +206,9 @@ function warmUp() {
   for (const o of culled) o.frustumCulled = false;
   // A race that starts at noon still meets its first wet road at dusk.
   if (composer?.mirror) composer.mirror.force = true;
+  warming = true;
   drawFrame(0);
+  warming = false;
   if (composer?.mirror) composer.mirror.force = false;
   for (const o of hidden) o.visible = false;
   for (const o of culled) o.frustumCulled = true;
@@ -616,8 +623,8 @@ function syncMeshes(dt) {
     const s = car.suspension;
     mesh.position.set(car.x, car.y, car.z);
     mesh.rotation.set(s.pitch, car.yaw, s.roll);
-    if (mesh.userData.flame) mesh.userData.flame.visible = !!car.nitro;
-    mesh.userData.brakes.visible = car.brake > 0.15 && car.speed > 0.5;
+    if (mesh.userData.flame) mesh.userData.flame.visible = warming || !!car.nitro;
+    mesh.userData.brakes.visible = warming || (car.brake > 0.15 && car.speed > 0.5);
     mesh.userData.wheels.forEach((hub, k) => {
       hub.userData.restY ??= hub.position.y;
       hub.position.y = hub.userData.restY + clamp(s.wheels[k], -0.12, 0.1);
@@ -728,13 +735,15 @@ function drawFrame(live, now = performance.now()) {
   syncMeshes(live);
   if (live) raceCam.update(focus, live);
   camera.updateMatrixWorld();
-  world.update(live, focus, camera);
+  world.update(live, focus, camera, warming);
+  const view = world.visibility;
+  for (let i = 1; i < cars.length; i++) meshes[i].visible = warming || seesCar(view, cars[i], cars[i].y);
   if (live) {
     if (crowd) crowdActive = crowd.update(live, [...cars, ...traffic.cars], focus);
     atmosphere?.update(live, focus);
     particles?.update(live, 1 - world.lighting.state.glow * 0.8);
-    trafficView?.sync((x, z) => world.groundAt(x, z));
-    crowdView?.sync(crowdActive, (x, z) => world.groundAt(x, z));
+    trafficView?.sync((x, z) => world.groundAt(x, z), view);
+    crowdView?.sync(crowdActive, (x, z) => world.groundAt(x, z), view);
   }
   LanLink.sendPose(focus);
   audio.updateEngine(focus.rpm, focus.throttle, focus.slip);
@@ -841,6 +850,10 @@ window.streetRushDebug = () => ({
   calls: renderer.info.render.calls,
   triangles: renderer.info.render.triangles,
   modules: world?.moduleCount,
+  shown: world?.batch.shownCount,
+  items: world?.batch.items.length,
+  treeCards: world?.trees.cardCount,
+  particles: particles?.alive,
   probes: world?.gi.total,
   giSweeps: world?.gi.sweeps,
   pixelRatio,

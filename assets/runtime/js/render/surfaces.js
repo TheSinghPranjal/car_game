@@ -144,7 +144,11 @@ function make(name) {
       { emissive: [0, 0.32], ssr: look.ssr },
     ));
   }
-  if (kind === "ground") return standard(surfaceMaps(`ground_${style}`));
+  if (kind === "ground") {
+    const land = standard(surfaceMaps(`ground_${style}`));
+    // Only paved land shines after rain; grass, sand and snow drink it.
+    return style === "concrete" || style === "cobble" ? installWetRoad(land, 0.8) : land;
+  }
   if (kind === "facade") {
     const glass = style === "curtain" || style === "ribbon";
     return tag(
@@ -179,8 +183,14 @@ function make(name) {
       const atlas = baked("signs_color", { clamp: true });
       return tag(new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.55, emissive: 0xffffff, emissiveMap: atlas, vertexColors: true }), { emissive: [0.12, 0.7] });
     }
-    case "barrier":
+    case "neon": {
+      const m = tag(new THREE.MeshBasicMaterial({ vertexColors: true }), { emissive: [0.3, 1.9] });
+      m.userData.noShadow = true;
+      return m;
+    }
     case "paving":
+      return installWetRoad(standard(surfaceMaps(kind)), 0.85);
+    case "barrier":
     case "tiles":
     case "rock":
     case "bark":
@@ -190,7 +200,7 @@ function make(name) {
   }
 }
 
-/** Names: trim, metal, glow, sign, corrugated, barrier, paving, tiles, rock, bark, ground:<kind>, road:<surface>, facade:<style>, front:<style>. */
+/** Names: trim, metal, glow, neon, sign, corrugated, barrier, paving, tiles, rock, bark, ground:<kind>, road:<surface>, facade:<style>, front:<style>. */
 export function getMaterial(name) {
   return cached(materials, name, () => make(name));
 }

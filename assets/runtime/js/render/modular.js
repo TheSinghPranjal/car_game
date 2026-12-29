@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { Instancer, hex, partsOf } from "./geo.js";
+import { hex, partsOf } from "./geo.js";
 import { FACADES, FRONTS, getMaterial } from "./surfaces.js";
 
 /**
@@ -7,8 +7,9 @@ import { FACADES, FRONTS, getMaterial } from "./surfaces.js";
  *
  * Every structure snaps to a grid of bays and storeys and is assembled from a small
  * kit: wall bays, shopfronts, loading doors, corner posts, ledges, parapets, roof
- * slopes, balconies and rooftop plant. Modules are instanced across the whole
- * district, so a city of thousands of pieces draws in a few dozen calls.
+ * slopes, balconies and rooftop plant. Modules are laid into the city's StaticBatch,
+ * so thousands of pieces draw in one call per material. Walls are flat panels; the
+ * `solid` block behind them casts their shadow and hides what is behind the building.
  */
 const THEMES = {
   coastal_metro: "metro",
@@ -30,6 +31,7 @@ const PALETTES = {
   desert: [0xd8b088, 0xc89c74, 0xe0c4a0, 0xcaa58a],
 };
 
+const NEON = [0x19c8ff, 0xff2f9e, 0x8a4dff, 0x18ffb0, 0xff7a1c, 0x3a78ff];
 const AWNINGS = [0xb8322d, 0x1f7f8c, 0xe8b72a, 0x2f5f3a, 0x3a4c7a];
 const pick = (rng, list) => list[Math.floor(rng() * list.length)];
 
@@ -60,13 +62,13 @@ const wallBay = (style, v) =>
     const u = (v % 4) / 4;
     const t = (v >> 2) / 4;
     b.quad(getMaterial(`facade:${style}`), [-bay / 2, 0, 0], [bay / 2, 0, 0], [bay / 2, floor, 0], [-bay / 2, floor, 0], [u, t, u + 0.25, t + 0.25]);
-  });
+  }, { castShadow: false });
 
 const frontBay = (style, v) =>
   module(`front:${style}:${v}`, (b) => {
     const { bay, height } = FRONTS[style];
     b.quad(getMaterial(`front:${style}`), [-bay / 2, 0, 0], [bay / 2, 0, 0], [bay / 2, height, 0], [-bay / 2, height, 0], [v / 4, 0, v / 4 + 0.25, 1]);
-  });
+  }, { castShadow: false });
 
 const awning = () =>
   module("awning", (b) => {
@@ -130,18 +132,32 @@ const sawtooth = () =>
   });
 
 const panel = () =>
-  module("panel", (b) => b.quad(getMaterial("corrugated"), [-0.5, 0, 0], [0.5, 0, 0], [0.5, 1, 0], [-0.5, 1, 0], [0, 0, 0.5, 0.75]));
+  module("panel", (b) => b.quad(getMaterial("corrugated"), [-0.5, 0, 0], [0.5, 0, 0], [0.5, 1, 0], [-0.5, 1, 0], [0, 0, 0.5, 0.75]), { castShadow: false });
 
 /** Assembles one building in its own frame (front faces +z, origin at ground centre). */
 class Assembler {
-  constructor(instancer, x, y, z, yaw, detail) {
-    Object.assign(this, { instancer, x, y, z, yaw, detail });
+  constructor(batch, item, x, y, z, yaw, detail) {
+    Object.assign(this, { batch, item, x, y, z, yaw, detail });
+    /** While true, everything placed is too small to draw from far away. */
+    this.small = false;
     this.c = Math.cos(yaw);
     this.s = Math.sin(yaw);
   }
 
   put(parts, x, y, z, yaw = 0, sx = 1, sy = 1, sz = 1, color = null) {
-    this.instancer.add(parts, this.x + this.c * x + this.s * z, this.y + y, this.z - this.s * x + this.c * z, this.yaw + yaw, sx, sy, sz, color);
+    this.batch.add(this.item, parts, this.x + this.c * x + this.s * z, this.y + y, this.z - this.s * x + this.c * z, this.yaw + yaw, sx, sy, sz, color ?? 0xffffff, this.small);
+  }
+
+  /** The mass behind a ring of wall panels. */
+  solid(w, d, y, h, cx = 0, cz = 0) {
+    this.batch.solid(this.item, this.x + this.c * cx + this.s * cz, this.y + y, this.z - this.s * cx + this.c * cz, w, h, d, this.yaw);
+  }
+
+  /** Places small things: dropped in the distance. */
+  fine(draw) {
+    this.small = true;
+    draw();
+    this.small = false;
   }
 
   box(material, x, y, z, w, h, d, color, shadow = true) {
@@ -169,6 +185,7 @@ class Assembler {
         this.put(wallBay(style, Math.floor(rng() * 16)), x, y + f * floor, z, yaw, 1, 1, 1, tint);
       }, cx, cz);
     }
+    this.solid(nx * bay, nz * bay, y, floors * floor, cx, cz);
     return y + floors * floor;
   }
 
@@ -189,6 +206,16 @@ class Assembler {
     this.band(w, d, y - 0.25, parapet + 0.25, 0.16, color, cx, cz);
   }
 
+  /** Lit tube round the top of a block, and down its corners when `drop` is more than nothing. */
+  neon(w, d, y, color, drop = 0) {
+    const out = 0.3;
+    for (const s of [-1, 1]) {
+      this.box("neon", 0, y, s * (d / 2 + out), w + out * 2, 0.16, 0.12, color, false);
+      this.box("neon", s * (w / 2 + out), y, 0, 0.12, 0.16, d + out * 2, color, false);
+      if (drop) for (const t of [-1, 1]) this.box("neon", s * (w / 2 + out), y - drop, t * (d / 2 + out), 0.14, drop, 0.14, color, false);
+    }
+  }
+
   foundation(w, d, color = 0x7d7b76) {
     this.box("trim", 0, -3, 0, w + 0.3, 3.15, d + 0.3, color, false);
   }
@@ -201,8 +228,9 @@ class Assembler {
     this.faces(w - 0.5, d - 0.5, nx, nz, (side, x, z, yaw, i) => {
       const run = side % 2 ? (d - 0.5) / nz : (w - 0.5) / nx;
       this.put(frontBay(style, Math.floor(rng() * 4)), x, 0, z, yaw, run / bay, 1, 1);
-      if (this.detail && style === "shop" && (i + side) % 2 === 0) this.put(awning(), x, 0, z, yaw, run * 0.86, 1, 1, canopy);
+      if (this.detail && style === "shop" && (i + side) % 2 === 0) this.fine(() => this.put(awning(), x, 0, z, yaw, run * 0.86, 1, 1, canopy));
     });
+    this.solid(w - 0.5, d - 0.5, 0, height);
     this.corners(w - 0.4, d - 0.4, 0, height, 0.6, pier);
     this.band(w, d, height - 0.25, 0.5, 0.14, pier);
     return height;
@@ -213,8 +241,10 @@ class Assembler {
     this.box("trim", px, y, -d * 0.18, w * 0.32, 2.6, d * 0.3, 0x8b8d8c);
     if (tall) this.put(mast(), px, y + 2.6, -d * 0.18);
     if (!this.detail) return;
-    this.put(plant(), -w * 0.26, y, d * 0.24, rng() * 0.2);
-    this.put(plant(), w * 0.22, y, d * 0.24, Math.PI / 2);
+    this.fine(() => {
+      this.put(plant(), -w * 0.26, y, d * 0.24, rng() * 0.2);
+      this.put(plant(), w * 0.22, y, d * 0.24, Math.PI / 2);
+    });
     if (tank) this.put(waterTank(), w * 0.3, y, -d * 0.26);
   }
 
@@ -237,6 +267,9 @@ function metro(a, w, h, d, tint, rng) {
   const D = nz * bay;
   const stone = pick(rng, [0xc9bfae, 0xbab5aa, 0x9a9c9c]);
   a.foundation(W, D);
+  // Taken from the place, not the shared dice, so adding neon does not reshuffle the city.
+  const roll = Math.abs(Math.sin(a.x * 12.9898 + a.z * 78.233) * 43758.5453) % 1;
+  const tube = a.neonOn && roll < 0.75 ? NEON[Math.floor(roll * 97) % NEON.length] : null;
   let y = a.ground(low || rng() > 0.4 ? "shop" : "lobby", W, D, rng, stone);
   if (low) {
     const floors = Math.max(1, Math.round((h - y) / floor));
@@ -244,6 +277,7 @@ function metro(a, w, h, d, tint, rng) {
     a.corners(W, D, y, top - y, 0.4, stone);
     a.flatRoof(W, D, top, stone);
     a.rooftop(W, D, top, rng, { tank: rng() > 0.5 });
+    if (tube) a.neon(W, D, top + 0.55, tube);
     return { w: W, d: D, h: top };
   }
   const podium = h > 30 ? 2 : 1;
@@ -262,12 +296,18 @@ function metro(a, w, h, d, tint, rng) {
     top = a.storeys(style, nx, nz, base, n, tint, rng);
     a.corners(nx * bay, nz * bay, base, top - base, 0.34, stone);
     if (a.detail) {
-      for (let f = 4; f < n; f += 4) a.band(nx * bay, nz * bay, base + f * floor - 0.12, 0.24, 0.12, stone);
-      if (style === "stone") for (let f = 1; f < n; f++) a.put(balcony(), 0, base + f * floor, (nz * bay) / 2);
+      a.fine(() => {
+        for (let f = 4; f < n; f += 4) a.band(nx * bay, nz * bay, base + f * floor - 0.12, 0.24, 0.12, stone);
+        if (style === "stone") for (let f = 1; f < n; f++) a.put(balcony(), 0, base + f * floor, (nz * bay) / 2);
+      });
     }
     a.flatRoof(nx * bay, nz * bay, top, stone, 1);
   }
   a.rooftop(nx * bay, nz * bay, top, rng, { tall: h > 26 });
+  if (tube) {
+    a.neon(W, D, FRONTS.shop.height + 0.1, tube);
+    a.neon(nx * bay, nz * bay, top + 0.6, tube, Math.min(14, top - y));
+  }
   return { w: W, d: D, h: top };
 }
 
@@ -283,7 +323,7 @@ function quarter(a, w, h, d, tint, rng) {
   const top = a.storeys(style, nx, nz, y, Math.max(1, Math.round((h - y) / floor)), tint, rng);
   a.corners(W, D, y, top - y, 0.36, 0xcbb898);
   a.band(W, D, top - 0.2, 0.35, 0.24, 0xcbb898);
-  if (a.detail) a.faces(W, D, nx, nz, (side, x, z, yaw, i) => side % 2 === 0 && i % 3 === 1 && a.put(balcony(), x, y + floor, z, yaw, 0.8));
+  if (a.detail) a.faces(W, D, nx, nz, (side, x, z, yaw, i) => side % 2 === 0 && i % 3 === 1 && a.fine(() => a.put(balcony(), x, y + floor, z, yaw, 0.8)));
   const rise = Math.min(4, D * 0.3);
   a.put(gableEnd(), 0, top, 0, 0, W, rise, D, tint);
   a.gable("tiles", W, D, top, rise, 0.4, pick(rng, [0xc8745a, 0xb5654c, 0xa8705c]), 0x5a4636);
@@ -310,6 +350,7 @@ function warehouse(a, w, h, d, tint, rng) {
       }
     }
   });
+  a.solid(W, D, 0, eave);
   a.corners(W, D, 0, eave, 0.3, 0x4a4f52);
   a.band(W, D, 0, 0.9, 0.08, 0x8f8b83);
   a.put(gableEnd(), 0, eave, 0, 0, W, rise, D, 0x8a9093);
@@ -388,18 +429,19 @@ function house(a, w, h, d, tint, rng, alpine) {
   return { w: W, d: D, h: y + rise * 0.5 };
 }
 
-/** District-wide builder. `add` returns the real (bay-snapped) size for collision and lighting. */
+/** District-wide builder: every building is one item of the batch. `add` returns the real (bay-snapped) size for collision and lighting. */
 export class ModularDistrict {
-  constructor(theme, detail = true) {
+  constructor(theme, detail, batch) {
     this.family = THEMES[theme] || "metro";
     this.detail = detail;
-    this.regions = new Map();
+    this.neon = theme === "coastal_metro" || theme === "port";
+    this.batch = batch;
   }
 
   add(lot, y, rng) {
-    const key = `${Math.floor(lot.x / 150)}:${Math.floor(lot.z / 150)}`;
-    if (!this.regions.has(key)) this.regions.set(key, new Instancer());
-    const a = new Assembler(this.regions.get(key), lot.x, y, lot.z, lot.yaw || 0, this.detail);
+    const item = this.batch.item(lot.x, lot.z, lot.yaw || 0);
+    const a = new Assembler(this.batch, item, lot.x, y, lot.z, lot.yaw || 0, this.detail);
+    a.neonOn = this.neon;
     const color = pick(rng, PALETTES[this.family]);
     const tint = wallTint(color);
     const { w, h, d } = lot;
@@ -410,17 +452,5 @@ export class ModularDistrict {
     else if (this.family === "village" || this.family === "alpine") size = house(a, w, h, d, tint, rng, this.family === "alpine");
     else size = metro(a, w, h, d, tint, rng);
     return { ...size, x: lot.x, z: lot.z, y, yaw: lot.yaw || 0, color };
-  }
-
-  get moduleCount() {
-    let n = 0;
-    for (const r of this.regions.values()) n += r.count;
-    return n;
-  }
-
-  build() {
-    const group = new THREE.Group();
-    for (const r of this.regions.values()) group.add(r.build());
-    return group;
   }
 }

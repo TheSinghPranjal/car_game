@@ -32,11 +32,31 @@ const shared = {
   giMin: { value: new THREE.Vector3() },
   giSize: { value: new THREE.Vector3(1, 1, 1) },
   giOn: { value: 0 },
+  cloudDrift: { value: new THREE.Vector3() },
+  lampMap: { value: null },
+  lampReach: { value: 1 },
+  lampPower: { value: 0 },
 };
 
 let installed = false;
 
-/** Teaches every MeshStandard/Physical material to read the volume and to write its SSR mask to alpha. */
+/** x, z: how far the clouds have drifted. amount: how much sun a cloud takes away, 0 to 1. */
+export function setCloudShade(x, z, amount) {
+  shared.cloudDrift.value.set(x, z, amount);
+}
+
+/** The baked light of every street lamp (see lamplight.js), covering `extent` metres each way. */
+export function setLampMap(texture, extent) {
+  shared.lampMap.value = texture;
+  shared.lampReach.value = extent;
+}
+
+/** power: 0 by day, 1 at night. */
+export function setLampPower(power) {
+  shared.lampPower.value = shared.lampMap.value ? power : 0;
+}
+
+/** Teaches every MeshStandard/Physical material to read the volume and the baked lamps, and to write its SSR mask to alpha. */
 export function installSurfaceShading() {
   if (installed) return;
   installed = true;
@@ -70,11 +90,41 @@ export function installSurfaceShading() {
         precision highp sampler3D;
         uniform sampler3D giR; uniform sampler3D giG; uniform sampler3D giB;
         uniform vec3 giMin; uniform vec3 giSize; uniform float giOn; uniform float ssrMask;
-        varying vec3 vGiPos;`,
+        uniform vec3 cloudDrift; uniform sampler2D lampMap; uniform float lampReach; uniform float lampPower;
+        varying vec3 vGiPos;
+        float cloudHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+        float cloudNoise(vec2 p){
+          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0)), f.x), f.y);
+        }`,
       )
       .replace(
         "#include <lights_fragment_begin>",
         `#include <lights_fragment_begin>
+        // Clouds pass over the land and take the sun with them.
+        if (cloudDrift.z > 0.0) {
+          vec2 sky = vGiPos.xz * 0.013 + cloudDrift.xy;
+          float shade = 1.0 - cloudDrift.z * smoothstep(0.5, 0.74, cloudNoise(sky) * 0.7 + cloudNoise(sky * 2.7) * 0.3);
+          reflectedLight.directDiffuse *= shade;
+          reflectedLight.directSpecular *= shade;
+        }
+        #if defined( RE_Direct )
+          if (lampPower > 0.0) {
+            vec4 lamp = textureLod(lampMap, vGiPos.xz / (2.0 * lampReach) + 0.5, 0.0);
+            // Baked at the ground: higher up a wall the light comes in flatter, and above the lamps it comes from below and dies away.
+            float under = lamp.a - vGiPos.y;
+            float over = max(0.0, -under) / 5.0;
+            vec3 lampRay = lamp.xyz * vec3(1.0, clamp(under / 4.8, -1.0, 1.0), 1.0) / (1.0 + over * over);
+            float lampLevel = length(lampRay);
+            if (lampLevel > 0.001) {
+              IncidentLight lampLight;
+              lampLight.color = vec3(1.0, 0.638, 0.323) * lampLevel * lampPower;
+              lampLight.direction = normalize((viewMatrix * vec4(lampRay, 0.0)).xyz);
+              lampLight.visible = true;
+              RE_Direct(lampLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+            }
+          }
+        #endif
         #if defined( RE_IndirectDiffuse )
           if (giOn > 0.0) {
             vec3 giN = inverseTransformDirection(normal, viewMatrix);
@@ -334,7 +384,7 @@ export class IrradianceVolume {
       const dst = this.half[k];
       for (let i = 0; i < src.length; i++) {
         dst[i] = THREE.DataUtils.toHalfFloat(src[i]);
-        if ((i & 2047) === 2047) yield;
+        if ((i & 1023) === 1023) yield;
       }
     }
     for (const t of this.textures) t.needsUpdate = true;
@@ -346,7 +396,7 @@ export class IrradianceVolume {
     yield* this._castSun(this.light.dir);
     for (let i = 0; i < this.total; i++) {
       this._probe(i, 0.7);
-      if ((i & 15) === 15) yield;
+      if ((i & 3) === 3) yield;
     }
     yield* this._upload();
   }
@@ -366,7 +416,7 @@ export class IrradianceVolume {
   }
 
   /** Re-lights as many probes as fit in `budgetMs`, publishing after each complete sweep. */
-  update(state, budgetMs = 1.2) {
+  update(state, budgetMs = 0.5) {
     const end = performance.now() + budgetMs;
     this.sweep ??= this._sweep(state);
     while (!this.sweep.next().done) if (performance.now() > end) return;

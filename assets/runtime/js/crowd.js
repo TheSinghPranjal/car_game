@@ -4,6 +4,8 @@
  * stored in track space (along, lateral) so nobody can walk through the barrier.
  */
 const CELL = 1.6;
+const cellKey = (ix, iz) => (ix + 32768) * 65536 + iz + 32768;
+const NOBODY = [];
 
 export class Crowd {
   /** zones: [{along, side, spread}], band: [min, max] metres from the centreline. */
@@ -52,7 +54,7 @@ export class Crowd {
     for (const a of this.agents) {
       if ((a.x - focus.x) ** 2 + (a.z - focus.z) ** 2 > range * range) continue;
       active.push(a);
-      const key = `${Math.floor(a.x / CELL)}:${Math.floor(a.z / CELL)}`;
+      const key = cellKey(Math.floor(a.x / CELL), Math.floor(a.z / CELL));
       if (!grid.has(key)) grid.set(key, []);
       grid.get(key).push(a);
     }
@@ -81,7 +83,7 @@ export class Crowd {
       const cz = Math.floor(a.z / CELL);
       for (let ix = cx - 1; ix <= cx + 1; ix++) {
         for (let iz = cz - 1; iz <= cz + 1; iz++) {
-          for (const o of grid.get(`${ix}:${iz}`) || []) {
+          for (const o of grid.get(cellKey(ix, iz)) || NOBODY) {
             if (o === a) continue;
             const dx = a.x - o.x;
             const dz = a.z - o.z;

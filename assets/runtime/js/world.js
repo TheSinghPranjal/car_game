@@ -2,17 +2,20 @@ import * as THREE from "three";
 import { heightAt, mulberry32, hashString, lerp, smoothstep, LAKES, Spline } from "./math.js";
 import { roadProfile } from "./road_profile.js";
 import { gateDistance, makeCourse } from "./race.js";
-import { StreetLighting } from "./render/lighting.js";
-import { foliageParts } from "./render/foliage.js";
+import { LAND, StreetLighting } from "./render/lighting.js";
 import { buildFlowWater, updateWater } from "./render/water.js";
 import { layoutFor, lotsInChunk, onCityStreet, secondarySegments } from "./city_layout.js";
 import { buildBarrierRun, buildBollard, buildCheckpointGate, buildRoadSign, buildStartGantry } from "./render/props.js";
-import { disposeInstanced, Instancer, mergeStatic, partsOf } from "./render/geo.js";
+import { disposeInstanced, mergeStatic, partsOf } from "./render/geo.js";
+import { installShadowCasters, StaticBatch } from "./render/static_batch.js";
+import { TreeField } from "./render/trees.js";
+import { Visibility } from "./render/visibility.js";
+import { lampTexture } from "./render/lamplight.js";
 import { getMaterial, updateSurfaces } from "./render/surfaces.js";
 import { ModularDistrict } from "./render/modular.js";
-import { Scenery } from "./render/scenery.js";
+import { Scenery, sceneryTrees } from "./render/scenery.js";
 import { buildGarage } from "./render/architecture.js";
-import { IrradianceVolume, installSurfaceShading } from "./render/gi.js";
+import { IrradianceVolume, installSurfaceShading, setLampMap } from "./render/gi.js";
 import { setRoadWetness } from "./render/reflection.js";
 import { laneLoop, trackLanes } from "./traffic.js";
 
@@ -39,9 +42,17 @@ const GROUND = {
   coastal_metro: "concrete", port: "concrete", industrial: "gravel", desert: "sand",
   countryside: "grass", old_quarter: "cobble", canyon: "redrock", alpine: "snow",
 };
+const HORIZON = { desert: "mesa", canyon: "mesa", countryside: "hills", alpine: "peaks" };
+/** Bare concrete is far brighter than the land around it, so it is laid darker. */
+const LAND_SHADE = { concrete: 0.72 };
 const GROUND_TILE = 12.8;
 const ROAD_TILE = 18;
 const PAVING_TILE = 4;
+
+/** Trees and rocks scattered over open land. Repeats make a kind more common. */
+const WILD = {
+  desert: ["cactus", "rock"], canyon: ["cactus", "rock", "rock"], alpine: ["pine", "pine", "rock"], countryside: ["oak", "oak", "pine"],
+};
 
 /** Slow drift in brightness across the land, so the ground tile never reads as a pattern. */
 const landTone = (x, z) => 0.95 + 0.07 * Math.sin(x * 0.031 + Math.sin(z * 0.017) * 2.1) + 0.06 * Math.sin(z * 0.043 + Math.sin(x * 0.023) * 1.7);
@@ -73,7 +84,13 @@ export class World {
     this.lanes = [];
     this.tokens = [];
     this.lighting = new StreetLighting(scene, renderer, this.preset, this.graphics, timeOfDay, cycle);
+    this.lighting.dome.material.uniforms.land.value = LAND[HORIZON[city.theme] || "city"];
     this.groundMat = getMaterial(`ground:${GROUND[city.theme] || "concrete"}`);
+
+    /** Everything that never moves: buildings, lamp posts, street furniture. */
+    this.batch = new StaticBatch({ shadows: this.preset.shadows });
+    this.trees = new TreeField([...(WILD[city.theme] || ["oak"]), ...sceneryTrees(city.theme)]);
+    installShadowCasters(renderer);
 
     this._buildProfile();
     this._buildRoad();
@@ -83,6 +100,12 @@ export class World {
     this._buildDistrict();
     this._buildScenery();
     if (city.water) this._buildWater();
+    this.root.add(this.batch.build(), this.trees.group);
+    this.visibility = new Visibility(this.batch.occluders);
+    this.moduleCount = this.batch.count;
+    const lampReach = this.lighting.lamps.reduce((far, l) => Math.max(far, Math.abs(l.x), Math.abs(l.z)), 100) + 26;
+    this.lampMap = lampTexture(this.lighting.lamps, lampReach, (x, z) => this.height(x, z));
+    setLampMap(this.lampMap, lampReach);
     if (open) this.lanes = trackLanes(this.spline, this.roadWidth);
 
     this.gi = new IrradianceVolume({
@@ -149,8 +172,22 @@ export class World {
 
   /* ------------------------------------------------------------ per frame */
 
-  update(dt, focus, camera) {
+  /** Finishes what needs loaded textures and the GPU. */
+  prepare(renderer) {
+    this.trees.prepare(renderer);
+  }
+
+  /** Works out what the camera can see, and hands the GPU only that. all: everything, to warm up. */
+  cull(camera, all = false) {
+    const e = camera.matrixWorld.elements;
+    this.visibility.look(e[12], e[13], e[14], -e[8], -e[9], -e[10], Math.tan((camera.fov * Math.PI) / 360), camera.aspect);
+    this.batch.update(this.visibility, this.preset.shadows ? this.lighting.cover : null, all);
+    this.trees.update(this.visibility, all);
+  }
+
+  update(dt, focus, camera, all = false) {
     this.lighting.update(dt, focus, camera);
+    this.cull(camera, all);
     updateWater(this.water, dt, this.lighting.state);
     this.scenery.update(focus.x, focus.z);
     if (this.lighting.cycle) {
@@ -164,7 +201,7 @@ export class World {
     const s = this.lighting.state;
     const lum = 0.2126 * s.skyBottom.r + 0.7152 * s.skyBottom.g + 0.0722 * s.skyBottom.b;
     updateSurfaces(s.glow, Math.min(1, 0.1 + lum * 1.1));
-    setRoadWetness(this.surface === "wet" ? 1 : this.surface === "ice" ? 0.75 : this.damp * smoothstep(0.15, 0.7, s.glow));
+    setRoadWetness(this.surface === "wet" ? 1 : this.surface === "ice" ? 0.75 : this.damp * smoothstep(0.15, 0.7, s.glow), 1 - s.glow);
   }
 
   /** Builds nearby terrain, at most `limit` tiles per call so driving never hitches. */
@@ -188,11 +225,16 @@ export class World {
         if (o.isInstancedMesh) disposeInstanced(o);
         else if (o.geometry) o.geometry.dispose();
       });
+      this.trees.remove(key);
       this.chunks.delete(key);
     }
   }
 
   dispose() {
+    setLampMap(null, 1);
+    this.lampMap.dispose();
+    this.batch.dispose();
+    this.trees.dispose();
     this.gi.dispose();
     this.lighting.dispose();
     this.scene.remove(this.root);
@@ -261,7 +303,6 @@ export class World {
     this.root.add(this._ribbon(pts.map((p) => ({ ...p, y: p.h + WALK_LIFT })), half + 2.3, getMaterial("paving"), true));
     this.root.add(this._ribbon(pts.map((p) => ({ ...p, y: p.h + ROAD_LIFT })), half, getMaterial(`road:${this.surface}`)));
 
-    const props = new Instancer();
     const lamp = partsOf((b) => {
       b.cylinder(getMaterial("trim"), 0, 0, 0, 0.11, 0.07, 5.4, 8, 0x2a2e33);
       b.box(getMaterial("trim"), 0.7, 5.32, 0, 1.6, 0.08, 0.1, 0x2a2e33);
@@ -275,7 +316,7 @@ export class World {
       const x = p.x - p.tz * side * o;
       const z = p.z + p.tx * side * o;
       const yaw = Math.atan2(p.tx, p.tz) + (side < 0 ? Math.PI : 0);
-      props.add(lamp, x, p.h, z, yaw);
+      this.batch.prop(lamp, x, p.h, z, yaw);
       this.lighting.addLamp(x + p.tz * side * 1.35, p.h + 4.8, z - p.tx * side * 1.35);
     }
 
@@ -294,10 +335,9 @@ export class World {
       const x = p.x - p.tz * (half + 2.2);
       const z = p.z + p.tx * (half + 2.2);
       // The sign face looks along its local +z, so turn it back towards oncoming cars.
-      if (turn > 0.35) props.add(sign, x, p.h, z, Math.atan2(p.tx, p.tz) + Math.PI);
-      else if (i % 28 === 6) props.add(bollard, x, p.h, z);
+      if (turn > 0.35) this.batch.prop(sign, x, p.h, z, Math.atan2(p.tx, p.tz) + Math.PI);
+      else if (i % 28 === 6) this.batch.prop(bollard, x, p.h, z, 0, 1, { range: 170 });
     }
-    this.root.add(props.build());
   }
 
   _wet(x, z) {
@@ -415,17 +455,14 @@ export class World {
         b.box(m, 0, 16.4, 3, 2.2, 1.6, 2.2, 0xe6e2d8, { bottom: true });
         b.box(getMaterial("glow"), 0, 27, 0, 0.35, 0.35, 0.35, 0xff3b30);
       });
-      const cranes = new Instancer();
       for (const x of [-140, -60, 40, 120]) {
         const z = -176;
-        if (this.spline.closest(x, z).distance > this.half + 8) cranes.add(crane, x, this.height(x, z), z);
+        if (this.spline.closest(x, z).distance > this.half + 8) this.batch.prop(crane, x, this.height(x, z), z);
       }
-      if (cranes.count) this.root.add(cranes.build());
     }
 
     if (this.city.theme === "industrial" || this.city.theme === "port") {
       const box = partsOf((b) => b.box(getMaterial("corrugated"), 0, 0, 0, 6.2, 2.6, 2.5));
-      const stack = new Instancer();
       const colors = [0xb04a36, 0x3f7fb0, 0x4f8a4a, 0xc9922e];
       for (let i = 0; i < 24; i++) {
         const x = -90 + (i % 8) * 8;
@@ -433,15 +470,15 @@ export class World {
         if (this._blocked(x, z, 4) || onCityStreet(this.city, x, z)) continue;
         const y = this.height(x, z);
         const tall = 1 + Math.floor(this.rand() * 3);
-        for (let k = 0; k < tall; k++) stack.add(box, x, y + k * 2.6, z, 0, 1, 1, 1, colors[Math.floor(this.rand() * 4)]);
+        const item = this.batch.item(x, z);
+        for (let k = 0; k < tall; k++) this.batch.add(item, box, x, y + k * 2.6, z, 0, 1, 1, 1, colors[Math.floor(this.rand() * 4)]);
         this.boxes.push({ x, z, w: 6.2, d: 2.5, h: tall * 2.6, y, yaw: 0, color: 0x6a5a50 });
       }
-      if (stack.count) this.root.add(stack.build());
     }
   }
 
   _buildDistrict() {
-    const district = new ModularDistrict(this.city.theme, this.preset.detail);
+    const district = new ModularDistrict(this.city.theme, this.preset.detail, this.batch);
     const place = (lot, rng) => {
       if (this._lotBlocked(lot)) return;
       this.boxes.push(district.add(lot, this.height(lot.x, lot.z), rng));
@@ -453,8 +490,6 @@ export class World {
         for (const lot of lotsInChunk(this.city, (ix + 0.5) * CHUNK, (iz + 0.5) * CHUNK, CHUNK, rng)) place(lot, rng);
       }
     }
-    this.moduleCount = district.moduleCount;
-    this.root.add(district.build());
   }
 
   _buildScenery() {
@@ -464,6 +499,8 @@ export class World {
       half: this.half,
       seed: hashString(`${this.city.id}:${this.track.id}:scenery`),
       density: this.preset.cover,
+      batch: this.batch,
+      trees: this.trees,
       heightAt: (x, z) => this.height(x, z),
       blocked: (x, z, r) => this.spline.closest(x, z).distance < this.half + 2.6 + r * 1.7 || this._wet(x, z)
         || [[0, 0], [2.6, 0], [-2.6, 0], [0, 2.6], [0, -2.6]].some(([dx, dz]) => onCityStreet(this.city, x + dx, z + dz))
@@ -506,12 +543,13 @@ export class World {
     const oz = (iz + 0.5) * CHUNK;
     const uv = geo.attributes.uv;
     const tones = new Float32Array(pos.count * 3);
+    const shade = LAND_SHADE[GROUND[this.city.theme] || "concrete"] || 1;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i) + ox;
       const z = pos.getZ(i) + oz;
       pos.setY(i, this.height(x, z));
       uv.setXY(i, (uv.getX(i) * CHUNK) / GROUND_TILE, (uv.getY(i) * CHUNK) / GROUND_TILE);
-      tones.fill(landTone(x, z), i * 3, i * 3 + 3);
+      tones.fill(landTone(x, z) * shade, i * 3, i * 3 + 3);
     }
     geo.setAttribute("color", new THREE.BufferAttribute(tones, 3));
     geo.computeVertexNormals();
@@ -523,12 +561,9 @@ export class World {
 
     const rng = mulberry32(hashString(`${this.city.id}:green:${ix}:${iz}`));
     const theme = this.city.theme;
-    const kinds = {
-      desert: ["cactus", "rock"], canyon: ["cactus", "rock", "rock"], alpine: ["pine", "pine", "rock"], countryside: ["oak", "oak", "pine"],
-    }[theme] || ["oak"];
+    const kinds = WILD[theme] || ["oak"];
     const count = kinds.length > 1 ? (theme === "countryside" || theme === "alpine" ? 14 : 9) : 5;
-    const plants = new Instancer();
-    // Two variants per tile keeps the draw calls down; the choice differs between tiles.
+    // Two shapes per tile read as one grove; the choice differs between tiles.
     const variants = [rng(), rng()];
     for (let i = 0; i < count; i++) {
       const x = ox + (rng() - 0.5) * CHUNK * 0.95;
@@ -538,9 +573,8 @@ export class World {
       const turn = rng() * 6.28;
       const v = variants[Math.floor(rng() * 2)];
       if (this._blocked(x, z, 2.5) || onCityStreet(this.city, x, z)) continue;
-      plants.add(foliageParts(kind, v), x, this.height(x, z) - 0.05, z, turn, size, size, size);
+      this.trees.add(kind, v, x, this.height(x, z) - 0.05, z, turn, size, `${ix}:${iz}`);
     }
-    if (plants.count) group.add(plants.build());
     this.root.add(group);
     return group;
   }

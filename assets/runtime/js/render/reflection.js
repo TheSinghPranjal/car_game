@@ -9,6 +9,7 @@ const shared = {
   mirrorPlane: { value: new THREE.Vector4(0, 1, 0, 0) },
   mirrorOn: { value: 0 },
   roadWet: { value: 0 },
+  daylight: { value: 0 },
 };
 
 /** Anything smaller than this (metres) is lost in a wet road's blur. */
@@ -28,21 +29,23 @@ export function showInMirror(root) {
   });
 }
 
-/** 0 is a dry road, 1 is standing water. */
-export function setRoadWetness(wet) {
+/** wet: 0 is a dry road, 1 is standing water. daylight: 1 by day, 0 at night. */
+export function setRoadWetness(wet, daylight = 0) {
   shared.roadWet.value = wet;
+  shared.daylight.value = daylight;
 }
 
-/** Teaches a road material to darken, smooth out and collect puddles when wet, and to show the mirror view in them. */
-export function installWetRoad(material) {
+/** soak: how much water this surface holds next to the road, 0 to 1. Teaches a flat material to darken, smooth out and collect puddles when wet, and to show the mirror view in them. */
+export function installWetRoad(material, soak = 1) {
+  material.userData.soak = soak;
   material.onBeforeCompile = function onBeforeCompileWetRoad(shader, renderer) {
     THREE.MeshStandardMaterial.prototype.onBeforeCompile.call(this, shader, renderer);
-    Object.assign(shader.uniforms, shared);
+    Object.assign(shader.uniforms, shared, { soak: { value: this.userData.soak } });
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
         `#include <common>
-        uniform sampler2D mirrorMap; uniform mat4 mirrorMatrix; uniform vec4 mirrorPlane; uniform float mirrorOn; uniform float roadWet;
+        uniform sampler2D mirrorMap; uniform mat4 mirrorMatrix; uniform vec4 mirrorPlane; uniform float mirrorOn; uniform float roadWet; uniform float soak; uniform float daylight;
         float wetHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float wetNoise(vec2 p){
           vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -55,11 +58,12 @@ export function installWetRoad(material) {
         float puddle = 0.0;
         float film = 0.0;
         float mirrored = 0.0;
-        if (roadWet > 0.0) {
+        float wet = roadWet * soak;
+        if (wet > 0.0) {
           float pool = wetNoise(vGiPos.xz * 0.16) * 0.65 + wetNoise(vGiPos.xz * 0.53) * 0.35;
-          puddle = smoothstep(0.66 - roadWet * 0.16, 0.76 - roadWet * 0.1, pool) * roadWet;
-          film = roadWet * 0.55 + puddle * 0.45;
-          roughnessFactor = mix(roughnessFactor, mix(0.36, 0.07, puddle), film);
+          puddle = smoothstep(0.66 - wet * 0.18, 0.75 - wet * 0.12, pool) * wet;
+          film = wet * 0.6 + puddle * 0.4;
+          roughnessFactor = mix(roughnessFactor, mix(0.32, 0.05, puddle), film);
           diffuseColor.rgb *= 1.0 - 0.42 * film;
         }`,
       )
@@ -82,9 +86,11 @@ export function installWetRoad(material) {
             + textureLod(mirrorMap, uv + vec2(0.0, reach), blur).rgb * 0.3
             + textureLod(mirrorMap, uv - vec2(0.0, reach), blur).rgb * 0.3;
           float grazing = 1.0 - max(dot(normal, normalize(vViewPosition)), 0.0);
-          float shine = (0.05 + 0.95 * pow(grazing, 4.0)) * film;
+          float shine = (0.07 + 0.93 * pow(grazing, 3.4)) * film;
           outgoingLight = mix(outgoingLight, min(seen, vec3(6.0)), clamp(shine * mirrored, 0.0, 0.88));
         }
+        // A clear sky would paint wet asphalt bright blue; by day it should read as silver.
+        outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722))), film * daylight * 0.75);
         #include <opaque_fragment>`,
       )
       // Where the mirror already shows, screen space reflections would only double it.

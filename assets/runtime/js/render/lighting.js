@@ -1,49 +1,50 @@
 import * as THREE from "three";
 import { clamp, lerp, smoothstep } from "../math.js";
+import { setCloudShade, setLampPower } from "./gi.js";
 
 export const TIME_PRESETS = {
   day: {
     id: "day",
-    skyTop: "#2f78d2",
-    skyBottom: "#a9d3fb",
-    fog: "#b9d2ea",
+    skyTop: "#1a5fcb",
+    skyBottom: "#86c0fa",
+    fog: "#a6c9ee",
     sunColor: 0xfff3de,
-    sunIntensity: 3,
+    sunIntensity: 3.5,
     sunPos: [50, 70, 20],
     hemiSky: 0xdcecff,
     hemiGround: 0x6d7a62,
-    hemiIntensity: 0.6,
-    ambient: 0.16,
+    hemiIntensity: 0.46,
+    ambient: 0.08,
     lantern: 0.15,
     haze: 0.08,
-    exposure: 1.04,
-    gradeShade: "#f2f7ff",
-    gradeLight: "#fffaf0",
-    contrast: 0.22,
-    saturation: 1.16,
+    exposure: 1.16,
+    gradeShade: "#e2efff",
+    gradeLight: "#fff6e2",
+    contrast: 0.36,
+    saturation: 1.38,
     shafts: 0.16,
     bloom: 0.1,
     bloomFrom: 1.25,
   },
   noon: {
     id: "noon",
-    skyTop: "#2a74cf",
-    skyBottom: "#b6dafb",
-    fog: "#c3daee",
+    skyTop: "#1759c4",
+    skyBottom: "#93c8fb",
+    fog: "#b0d0f0",
     sunColor: 0xfff8ea,
-    sunIntensity: 3,
+    sunIntensity: 3.4,
     sunPos: [8, 110, 6],
     hemiSky: 0xf2f8ff,
     hemiGround: 0x7a8470,
-    hemiIntensity: 0.65,
-    ambient: 0.18,
+    hemiIntensity: 0.5,
+    ambient: 0.1,
     lantern: 0.05,
     haze: 0.05,
-    exposure: 1,
-    gradeShade: "#f7faff",
-    gradeLight: "#fffdf6",
-    contrast: 0.26,
-    saturation: 1.14,
+    exposure: 1.12,
+    gradeShade: "#ecf5ff",
+    gradeLight: "#fffbee",
+    contrast: 0.38,
+    saturation: 1.32,
     shafts: 0.1,
     bloom: 0.08,
     bloomFrom: 1.35,
@@ -54,7 +55,7 @@ export const TIME_PRESETS = {
     skyBottom: "#f2a062",
     fog: "#b88a80",
     sunColor: 0xff9a4d,
-    sunIntensity: 2.5,
+    sunIntensity: 2.9,
     sunPos: [80, 18, -30],
     hemiSky: 0xb7a6c4,
     hemiGround: 0x3a3030,
@@ -63,10 +64,10 @@ export const TIME_PRESETS = {
     lantern: 0.85,
     haze: 0.16,
     exposure: 1.12,
-    gradeShade: "#d9e4ff",
-    gradeLight: "#fff0dc",
-    contrast: 0.3,
-    saturation: 1.04,
+    gradeShade: "#b9d6ff",
+    gradeLight: "#ffeed6",
+    contrast: 0.42,
+    saturation: 0.98,
     shafts: 1,
     bloom: 0.32,
     bloomFrom: 1.05,
@@ -86,10 +87,10 @@ export const TIME_PRESETS = {
     lantern: 1.35,
     haze: 0.2,
     exposure: 1.18,
-    gradeShade: "#dbe6ff",
-    gradeLight: "#fff3e2",
-    contrast: 0.3,
-    saturation: 1.06,
+    gradeShade: "#c4e2ff",
+    gradeLight: "#fff0da",
+    contrast: 0.42,
+    saturation: 1.2,
     shafts: 1.1,
     bloom: 0.55,
     bloomFrom: 0.85,
@@ -144,8 +145,13 @@ export function sampleDay(hour, out = {}) {
   out.sunUp = up;
   // 0 in full daylight, 1 at night: drives windows, lamps, headlights and road paint.
   out.glow = clamp((out.lantern - 0.15) / 1.1, 0, 1);
+  // Mist gathers after dark and is thickest just after sunrise.
+  out.mist = 0.65 * out.glow + 0.7 * smoothstep(4.5, 6.3, h) * smoothstep(9, 6.8, h);
   return out;
 }
+
+/** What stands on the horizon. It is painted on the sky, so it costs no geometry and can never be reached. */
+export const LAND = { city: 0, hills: 1, mesa: 2, peaks: 3 };
 
 function makeSkyDome() {
   const material = new THREE.ShaderMaterial({
@@ -160,10 +166,11 @@ function makeSkyDome() {
       sunDir: { value: new THREE.Vector3(0, 1, 0) },
       night: { value: 0 },
       time: { value: 0 },
+      land: { value: LAND.city },
     },
     vertexShader: "varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: `
-      uniform vec3 top; uniform vec3 bottom; uniform vec3 haze; uniform vec3 sunColor; uniform vec3 sunDir; uniform float night; uniform float time;
+      uniform vec3 top; uniform vec3 bottom; uniform vec3 haze; uniform vec3 sunColor; uniform vec3 sunDir; uniform float night; uniform float time; uniform float land;
       varying vec3 vDir;
       float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float hash2(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
@@ -172,6 +179,26 @@ function makeSkyDome() {
         return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0)), f.x), f.y);
       }
       float clouds(vec2 p){ return noise(p) * 0.5 + noise(p * 2.1 + 7.0) * 0.27 + noise(p * 4.3 + 3.0) * 0.15 + noise(p * 8.7) * 0.08; }
+      // Height of the horizon at compass turn a (0 to 1). Every wave fits the circle a whole number of times, so there is no seam.
+      float ridge(float a, float n, float seed){
+        float x = a * n; float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f);
+        return mix(hash2(vec2(i, seed)), hash2(vec2(mod(i + 1.0, n), seed)), f);
+      }
+      float skyline(float a, float seed){
+        if (land < 0.5) {
+          float n = 150.0;
+          float i = floor(a * n);
+          float centre = 0.35 + 0.65 * ridge(a, 7.0, seed + 3.0);
+          float tall = 0.02 + 0.13 * pow(hash2(vec2(i, seed)), 1.8) * centre;
+          // Some towers step in towards the top.
+          float f = abs(fract(a * n) - 0.5);
+          return f > 0.32 && hash2(vec2(i, seed + 9.0)) > 0.5 ? tall * 0.72 : tall;
+        }
+        float broad = ridge(a, 9.0, seed);
+        if (land < 1.5) return 0.025 + 0.06 * broad + 0.018 * ridge(a, 31.0, seed) + 0.004 * ridge(a, 420.0, seed);
+        if (land < 2.5) return 0.015 + 0.08 * smoothstep(0.45, 0.58, ridge(a, 26.0, seed)) * (0.6 + 0.4 * broad) + 0.006 * ridge(a, 130.0, seed);
+        return 0.05 + 0.13 * broad * ridge(a, 23.0, seed) + 0.035 * ridge(a, 67.0, seed) + 0.012 * ridge(a, 190.0, seed);
+      }
       void main(){
         vec3 d = normalize(vDir);
         float h = max(d.y, 0.0);
@@ -192,6 +219,27 @@ function makeSkyDome() {
           vec3 lit = mix(mix(top, bottom, 0.55), bottom + sunColor * 0.4, rim) * (1.0 + pow(s, 6.0) * 0.8 * (1.0 - night));
           col = mix(col, mix(lit, top * 1.7 + 0.01, night), cover * (1.0 - night * 0.45));
         }
+        if (d.y > -0.01 && d.y < 0.26) {
+          float a = atan(d.z, d.x) / 6.2831853 + 0.5;
+          float soft = 0.0012;
+          for (int k = 0; k < 2; k++) {
+            float seed = k == 0 ? 17.0 : 5.0;
+            float top2 = skyline(a, seed) * (k == 0 ? 1.0 : 0.62);
+            float solid = smoothstep(top2 + soft, top2 - soft, d.y);
+            if (solid <= 0.0) continue;
+            // Distance shows as haze: the far row is paler, and both sink into mist at the foot.
+            float air = (k == 0 ? 0.72 : 0.5) + 0.4 * smoothstep(0.045, 0.0, d.y);
+            vec3 body = mix(mix(vec3(0.05, 0.065, 0.09), vec3(0.2, 0.22, 0.25), 1.0 - night), haze, min(air, 1.0));
+            if (land > 2.5) body = mix(body, bottom * 1.15 + 0.03, smoothstep(0.07, 0.13, d.y) * 0.65);
+            if (land < 0.5) {
+              vec2 cell = vec2(a * 1200.0, d.y * 260.0);
+              vec2 in2 = abs(fract(cell) - 0.5);
+              float lamp = step(0.72, hash2(floor(cell) + seed)) * step(in2.x, 0.3) * step(in2.y, 0.28);
+              body += vec3(1.0, 0.74, 0.42) * lamp * night * (k == 0 ? 0.28 : 0.5) * smoothstep(0.0, 0.02, d.y);
+            }
+            col = mix(col, body, solid);
+          }
+        }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -205,7 +253,8 @@ function makeSkyDome() {
 
 /** Shadow map size, and how many metres it covers each way from its centre. */
 const SHADOWS = { medium: [1024, 42], high: [2048, 62], ultra: [2048, 72] };
-const LAMP_LIGHTS = { low: 0, medium: 3, high: 6, ultra: 8 };
+/** Lamps whose light shows in the air. */
+const AIR_LAMPS = 12;
 
 const _centre = new THREE.Vector3();
 const _zero = new THREE.Vector3();
@@ -214,7 +263,7 @@ const _right = new THREE.Vector3();
 const _up = new THREE.Vector3();
 const _back = new THREE.Vector3();
 
-/** Owns the sky, sun, shadows, fog and a small pool of real lights that visits the nearest lamps. */
+/** Owns the sky, sun, shadows and fog, and knows where the street lamps are. Their light on surfaces is baked: see lamplight.js. */
 export class StreetLighting {
   constructor(scene, renderer, preset, presetName, timeId, cycle) {
     this.scene = scene;
@@ -224,6 +273,11 @@ export class StreetLighting {
     this.cycle = cycle;
     this.state = sampleDay(this.hour);
     this.lamps = [];
+    this.nearLamps = [];
+    /** Only the volumetric pass draws glowing air. */
+    this.airLamps = presetName === "high" || presetName === "ultra";
+    /** What the shadow map covers, for choosing what to draw into it. */
+    this.cover = { centre: new THREE.Vector3(), right: new THREE.Vector3(), up: new THREE.Vector3(), reach: 0 };
     this.hemi = new THREE.HemisphereLight();
     this.ambient = new THREE.AmbientLight(0xffffff);
     this.sun = new THREE.DirectionalLight();
@@ -244,11 +298,6 @@ export class StreetLighting {
     scene.add(this.hemi, this.ambient, this.sun, this.sun.target, this.dome);
     scene.fog = new THREE.Fog(0xffffff, 100, 400);
     scene.background = new THREE.Color();
-    this.pool = Array.from({ length: LAMP_LIGHTS[presetName] ?? 4 }, () => {
-      const light = new THREE.PointLight(0xffd19a, 0, 24, 1.6);
-      scene.add(light);
-      return light;
-    });
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.shadowMap.enabled = !!preset.shadows;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -298,31 +347,29 @@ export class StreetLighting {
     }
     this.sun.position.copy(centre).addScaledVector(d, 120);
     this.sun.target.position.copy(centre);
-    this.dome.material.uniforms.time.value += dt;
+    this.cover.centre.copy(centre);
+    this.cover.right.copy(_right);
+    this.cover.up.copy(_up);
+    this.cover.reach = this.reach;
+    const time = (this.dome.material.uniforms.time.value += dt);
+    // Low draws no shadows at all; everywhere else clouds dim the sun as they pass, but never the moon.
+    setCloudShade(time * 0.055, time * 0.03, this.sun.castShadow ? 0.62 * (1 - this.state.glow) : 0);
     this.dome.position.copy(camera.position);
-    if (!this.pool.length) return;
-    const power = 26 * this.state.glow;
-    if (power <= 0) {
-      for (const l of this.pool) l.intensity = 0;
+    setLampPower(this.state.glow);
+    if (this.state.glow <= 0 || !this.airLamps) {
+      this.nearLamps = [];
       return;
     }
-    // Favour lamps in front of the car; fade each light in with distance so swaps are invisible.
+    // Favour lamps in front of the car; fade each one's glow in with distance so swaps are invisible.
     const fx = focus.x + Math.sin(focus.yaw || 0) * 18;
     const fz = focus.z + Math.cos(focus.yaw || 0) * 18;
     const near = this.lamps
       .map((l) => ({ l, d: Math.hypot(l.x - fx, l.z - fz) }))
       .sort((a, b) => a.d - b.d)
-      .slice(0, this.pool.length + 1);
-    const edge = near.length > this.pool.length ? near[near.length - 1].d : Infinity;
-    this.pool.forEach((light, i) => {
-      const n = near[i];
-      if (!n) {
-        light.intensity = 0;
-        return;
-      }
-      light.position.set(n.l.x, n.l.y, n.l.z);
-      light.intensity = power * clamp((edge - n.d) / 12, 0, 1);
-    });
+      .slice(0, AIR_LAMPS + 1);
+    const rim = near.length > AIR_LAMPS ? near[AIR_LAMPS].d : Infinity;
+    this.nearLamps = near.slice(0, AIR_LAMPS);
+    for (const n of this.nearLamps) n.fade = clamp((rim - n.d) / 16, 0, 1);
   }
 
   dispose() {

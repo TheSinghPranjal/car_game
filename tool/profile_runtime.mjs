@@ -1,6 +1,7 @@
 // Measures the race runtime, or takes pictures of it.
-// Run: node tool/profile_runtime.mjs bench [graphics=high] [track=nb_downtown_grid] [times=day,night] [frames=400]
+// Run: node tool/profile_runtime.mjs bench [graphics=high] [track=nb_downtown_grid] [times=day,night] [frames=400] [cpu=1]
 //      node tool/profile_runtime.mjs shots <output folder> [graphics=...] [track=a,b] [times=...] [size=1280x720] [at=2]
+// cpu=6 slows the processor six times over, to stand in for a phone.
 // Any other name=value is passed to the page. Timings run one at a time with the frame cap off; pictures run three at a time.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -11,8 +12,8 @@ const args = process.argv.slice(2);
 const mode = args.shift();
 const out = mode === "shots" ? args.shift() : null;
 if (!["bench", "shots"].includes(mode) || (mode === "shots" && !out)) throw new Error("Use: bench [name=value...] or shots <folder> [name=value...]");
-const { graphics, track, times, size, frames, at, ...extra } = {
-  graphics: "high", track: "nb_downtown_grid", times: mode === "bench" ? "day,night" : "day,noon,evening,night", size: "1280x720", frames: "400", at: "2",
+const { graphics, track, times, size, frames, at, cpu, ...extra } = {
+  graphics: "high", track: "nb_downtown_grid", times: mode === "bench" ? "day,night" : "day,noon,evening,night", size: "1280x720", frames: "400", at: "2", cpu: "1",
   cycle: "0", ...Object.fromEntries(args.map((a) => a.split("="))),
 };
 const { tracks } = JSON.parse(await readFile(path.join(ROOT, "data/tracks.json")));
@@ -46,6 +47,7 @@ if (mode === "bench") {
   try {
     for (const job of jobs) {
       const page = await drive(job, base, openPage);
+      if (Number(cpu) > 1) await page.send("Emulation.setCPUThrottlingRate", { rate: Number(cpu) });
       await sleep(1000);
       const s = await page.run(`new Promise((done) => {
         const frames = [];
