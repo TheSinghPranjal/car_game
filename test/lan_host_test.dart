@@ -89,6 +89,6 @@ void main() {
   test('a beacon survives odd names and bad data', () {
     final raw = LanProtocol.beacon(hostName: 'A|B', port: 1, players: 2, maxPlayers: 6);
     expect(LanProtocol.parseBeacon(raw)!['hostName'], 'A B');
-    expect(LanProtocol.parseBeacon('STREET_RUSH_HOST|x|port|2|6'), isNull);
+    expect(LanProtocol.parseBeacon('CAR_RACE_3D_HOST|x|port|2|6'), isNull);
   });
 }

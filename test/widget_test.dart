@@ -44,7 +44,7 @@ void main() {
     ]);
     addTearDown(container.dispose);
     if (page == null) {
-      await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const StreetRushApp()));
+      await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const CarRaceApp()));
       return container;
     }
     container.read(gameProvider);
@@ -62,7 +62,7 @@ void main() {
 
   testWidgets('a new player goes from splash to a named career', (tester) async {
     final container = await show(tester, null);
-    expect(find.text('STREET RUSH 3D'), findsOneWidget);
+    expect(find.text('Car Race 3D'), findsOneWidget);
     expect(find.text('by "The Lazy Bear Club"'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();

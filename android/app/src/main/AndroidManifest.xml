@@ -4,7 +4,7 @@
     <!-- Cleartext stays on because the race page is served from 127.0.0.1 and friends races use ws:// to private
          addresses, which a network security config cannot list as a range. The app contacts no internet server. -->
     <application
-        android:label="STREET RUSH 3D"
+        android:label="Car Race 3D"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:dataExtractionRules="@xml/data_extraction_rules"

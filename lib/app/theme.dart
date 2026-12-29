@@ -102,7 +102,7 @@ class RushPalette extends ThemeExtension<RushPalette> {
   @override
   RushPalette copyWith() => this;
 
-  /// Themes switch at once (see `StreetRushApp`), so there is nothing to blend.
+  /// Themes switch at once (see `CarRaceApp`), so there is nothing to blend.
   @override
   RushPalette lerp(RushPalette? other, double t) => other == null || t < 0.5 ? this : other;
 }

@@ -1,4 +1,4 @@
-# Game Design Document — STREET RUSH 3D
+# Game Design Document — Car Race 3D
 
 ## Fantasy
 
@@ -66,7 +66,7 @@ Grid starts, 3-2-1, readable HUD, rivals with names, finish order that matters. 
 
 ## Tone and UI
 
-Dark charcoal / deep navy, electric blue, racing red, amber. Condensed sport type. Splash shows **STREET RUSH 3D** and **by "The Lazy Bear Club"**.
+Dark charcoal / deep navy, electric blue, racing red, amber. Condensed sport type. Splash shows **Car Race 3D** and **by "The Lazy Bear Club"**.
 
 ## Out of scope for v1
 

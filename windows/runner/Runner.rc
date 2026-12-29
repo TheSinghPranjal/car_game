@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.the_lazy_bear_developer" "\0"
-            VALUE "FileDescription", "car_race" "\0"
+            VALUE "FileDescription", "Car Race 3D" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "car_race" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.the_lazy_bear_developer. All rights reserved." "\0"
             VALUE "OriginalFilename", "car_race.exe" "\0"
-            VALUE "ProductName", "car_race" "\0"
+            VALUE "ProductName", "Car Race 3D" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

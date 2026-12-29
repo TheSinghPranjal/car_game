@@ -18,7 +18,7 @@ Flutter screens never reference Three.js objects, Unity `GameObject`s, or scene 
 }
 ```
 
-- Mobile: JavaScript channel `StreetRushBridge`
+- Mobile: JavaScript channel `CarRaceBridge`
 - Web: `window.postMessage`
 - Unknown `type` is ignored and reported as `session.error`
 

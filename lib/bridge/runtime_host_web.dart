@@ -24,7 +24,7 @@ class _RuntimeHostState extends State<RuntimeHost> {
   @override
   void initState() {
     super.initState();
-    _viewType = 'street-rush-runtime-${_seq++}';
+    _viewType = 'car-race-runtime-${_seq++}';
     _listener = ((web.Event event) {
       final message = event as web.MessageEvent;
       // Only this screen's runtime may report results.

@@ -29,7 +29,7 @@ async function drive(job, base, openPage) {
     source: "window.__errors = []; const e = console.error; console.error = (...a) => { window.__errors.push(a.map((x) => x?.stack || String(x)).join(' ').slice(0, 1500)); e(...a); }; addEventListener('error', (x) => window.__errors.push(x.message));",
   });
   await page.send("Page.navigate", { url: `${base}index.html?${query}` });
-  await page.until("window.__errors?.length > 0 || window.streetRushDebug?.().state === 'Racing'");
+  await page.until("window.__errors?.length > 0 || window.carRaceDebug?.().state === 'Racing'");
   const [error] = JSON.parse(await page.run("JSON.stringify(window.__errors)"));
   if (error) throw new Error(`The page failed: ${error}`);
   return page;
@@ -59,7 +59,7 @@ if (mode === "bench") {
           const mean = frames.reduce((a, b) => a + b) / frames.length;
           frames.sort((a, b) => a - b);
           const pick = (q) => frames[Math.floor((frames.length - 1) * q)];
-          const { calls, triangles, pixelRatio } = window.streetRushDebug();
+          const { calls, triangles, pixelRatio } = window.carRaceDebug();
           done({ mean, p50: pick(0.5), p99: pick(0.99), worst: pick(1), over33: frames.filter((f) => f > 33).length, calls, triangles, pixelRatio });
         };
         requestAnimationFrame(tick);

@@ -1,7 +1,7 @@
 class LanProtocol {
   static const wsPort = 17890;
   static const discoveryPort = 17891;
-  static const beaconPrefix = 'STREET_RUSH_HOST';
+  static const beaconPrefix = 'CAR_RACE_3D_HOST';
 
   /// Anyone on the network can connect, so nothing larger or more numerous than a real race needs is accepted.
   static const maxMessage = 16 * 1024;

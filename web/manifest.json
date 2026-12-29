@@ -1,6 +1,6 @@
 {
-    "name": "STREET RUSH 3D",
-    "short_name": "StreetRush",
+    "name": "Car Race 3D",
+    "short_name": "Car Race 3D",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

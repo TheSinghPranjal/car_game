@@ -84,12 +84,12 @@ let warming = false;
 function emit(type, payload = {}) {
   const msg = { v: CONTRACT, type, id: `${Date.now()}-${Math.random()}`, payload };
   try {
-    window.StreetRushBridge?.postMessage(JSON.stringify(msg));
+    window.CarRaceBridge?.postMessage(JSON.stringify(msg));
   } catch (_) {}
   try {
     if (window.parent && window.parent !== window) window.parent.postMessage(msg, "*");
   } catch (_) {}
-  window.dispatchEvent(new CustomEvent("streetrush", { detail: msg }));
+  window.dispatchEvent(new CustomEvent("carrace", { detail: msg }));
 }
 
 let catalogLoad = null;
@@ -833,7 +833,7 @@ function handleMessage(data) {
   }
 }
 
-window.streetRushReceive = (data) => {
+window.carRaceReceive = (data) => {
   // A WebView only reports that a script failed, not why, so send the reason over the bridge.
   try {
     handleMessage(data);
@@ -843,7 +843,7 @@ window.streetRushReceive = (data) => {
 };
 window.addEventListener("message", (e) => handleMessage(e.data));
 /** Read-only snapshot for tests and profiling. */
-window.streetRushDebug = () => ({
+window.carRaceDebug = () => ({
   mode,
   state: race?.state,
   hour: world?.lighting.hour,
@@ -946,7 +946,7 @@ for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type,
 canvas.addEventListener("wheel", (e) => studio?.zoomBy(e.deltaY > 0 ? 1.06 : 0.94), { passive: true });
 
 /** Used by tool/render_art.mjs: a car on a transparent background, as a data URL. */
-window.streetRushArt = (carId, paint, yaw = 0.72, zoom = 0.88) => {
+window.carRaceArt = (carId, paint, yaw = 0.72, zoom = 0.88) => {
   const art = new Studio(renderer, { backdrop: false });
   const def = byId(catalog.cars.cars, carId);
   art.setCar(def, { paint });
@@ -993,11 +993,11 @@ document.addEventListener("visibilitychange", () => {
 
 loadCatalog().then(
   () => {
-    window.streetRushReady = true;
+    window.carRaceReady = true;
     emit("session.ready", { contract: CONTRACT });
     const params = new URLSearchParams(location.search);
     // Demo race for a plain browser tab only. Inside the app, Flutter launches the session.
-    const standalone = window.parent === window && !window.StreetRushBridge;
+    const standalone = window.parent === window && !window.CarRaceBridge;
     if (artMode || launchId || !(params.get("demo") === "1" || standalone)) return;
     launch({
       sessionId: "demo",

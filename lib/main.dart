@@ -21,18 +21,18 @@ Future<void> main() async {
         saveRepoProvider.overrideWithValue(repo),
         startThemeProvider.overrideWithValue(await savedThemeMode(repo)),
       ],
-      child: const StreetRushApp(),
+      child: const CarRaceApp(),
     ),
   );
 }
 
-class StreetRushApp extends ConsumerWidget {
-  const StreetRushApp({super.key});
+class CarRaceApp extends ConsumerWidget {
+  const CarRaceApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp(
-      title: 'STREET RUSH 3D',
+      title: 'Car Race 3D',
       debugShowCheckedModeBanner: false,
       theme: Rush.theme(RushPalette.light),
       darkTheme: Rush.theme(),

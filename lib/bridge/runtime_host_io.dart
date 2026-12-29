@@ -41,7 +41,7 @@ class _RuntimeHostState extends State<RuntimeHost> {
       final controller = WebViewController();
       Future<void> send(SessionMessage message) async {
         try {
-          await controller.runJavaScript('window.streetRushReceive(${jsonEncode(message.toJson())});');
+          await controller.runJavaScript('window.carRaceReceive(${jsonEncode(message.toJson())});');
         } catch (e) {
           _fail('$e');
         }
@@ -53,7 +53,7 @@ class _RuntimeHostState extends State<RuntimeHost> {
 
       await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
       await controller.addJavaScriptChannel(
-        'StreetRushBridge',
+        'CarRaceBridge',
         onMessageReceived: (msg) {
           final parsed = SessionMessage.parse(msg.message);
           if (parsed == null || !mounted) return;

@@ -1,4 +1,4 @@
-# STREET RUSH 3D
+# Car Race 3D
 
 Offline-first street racing career game by **The Lazy Bear Club**.
 

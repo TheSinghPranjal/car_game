@@ -46,7 +46,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('STREET RUSH 3D', style: context.rush.display.copyWith(fontSize: 52)),
+                  Text('Car Race 3D', style: context.rush.display.copyWith(fontSize: 52)),
                   const SizedBox(height: 10),
                   Row(
                     mainAxisSize: MainAxisSize.min,

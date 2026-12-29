@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate original STREET RUSH 3D catalog JSON."""
+"""Generate original Car Race 3D catalog JSON."""
 from __future__ import annotations
 
 import json
@@ -82,7 +82,7 @@ dump(
                     "driftBias": c[19],
                 },
                 "paints": paints[c[2]],
-                "blurb": f"Original {c[2]} machine built for STREET RUSH 3D.",
+                "blurb": f"Original {c[2]} machine built for Car Race 3D.",
             }
             for c in cars
         ]

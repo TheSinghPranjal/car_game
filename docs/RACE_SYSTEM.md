@@ -1,4 +1,4 @@
-# Race System — STREET RUSH 3D
+# Race System — Car Race 3D
 
 ## State machine
 

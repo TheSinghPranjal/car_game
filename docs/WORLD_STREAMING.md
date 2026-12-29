@@ -1,4 +1,4 @@
-# World and Streaming — STREET RUSH 3D
+# World and Streaming — Car Race 3D
 
 ## Goals
 

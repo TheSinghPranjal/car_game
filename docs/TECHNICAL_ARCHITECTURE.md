@@ -1,4 +1,4 @@
-# Technical Architecture — STREET RUSH 3D
+# Technical Architecture — Car Race 3D
 
 ## 1. Decision
 
@@ -45,7 +45,7 @@ test/                   Dart unit/widget tests
 tool/                   Node simulation tests
 ```
 
-Existing platform folders (`android/`, `ios/`, `web/`, desktop) are preserved and retargeted to STREET RUSH 3D.
+Existing platform folders (`android/`, `ios/`, `web/`, desktop) are preserved and retargeted to Car Race 3D.
 
 ## 4. Runtime loop
 

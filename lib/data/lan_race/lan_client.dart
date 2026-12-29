@@ -35,7 +35,7 @@ class LanClient {
           _endCtrl.add('${msg['reason']}');
         }
       } catch (_) {
-        // Whatever sent this is not a Street Rush host.
+        // Whatever sent this is not a Car Race 3D host.
       }
     }, onError: (_) {}, onDone: () {
       if (!_endCtrl.isClosed) _endCtrl.add('closed');

@@ -1,4 +1,4 @@
-# Vehicle Physics — STREET RUSH 3D
+# Vehicle Physics — Car Race 3D
 
 ## Model
 

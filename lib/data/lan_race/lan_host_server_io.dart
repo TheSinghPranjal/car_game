@@ -49,7 +49,7 @@ class LanHostServer {
         _send(socket, {'type': 'lobby', 'lobby': lobby.toJson()});
       } else {
         request.response.statusCode = 200;
-        request.response.write('STREET RUSH LAN');
+        request.response.write('Car Race 3D LAN');
         await request.response.close();
       }
     });

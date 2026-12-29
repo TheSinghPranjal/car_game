@@ -1,6 +1,6 @@
-# STREET RUSH 3D — Project Master Plan
+# Car Race 3D — Project Master Plan
 
-**Working title:** STREET RUSH 3D  
+**Working title:** Car Race 3D  
 **Studio branding:** by "The Lazy Bear Club"  
 **Repository:** `TheSinghPranjal/car_game`  
 **Package name (preserved):** `car_race`  

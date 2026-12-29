@@ -1,4 +1,4 @@
-# Economy, Garage, and Saves — STREET RUSH 3D
+# Economy, Garage, and Saves — Car Race 3D
 
 ## Currency
 

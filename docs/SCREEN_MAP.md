@@ -1,4 +1,4 @@
-# Screen Map — STREET RUSH 3D
+# Screen Map — Car Race 3D
 
 Landscape only. Screens live in `lib/features/`, shared widgets in `lib/ui/`, colours and type in `lib/app/theme.dart`.
 

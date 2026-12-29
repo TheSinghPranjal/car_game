@@ -1,4 +1,4 @@
-# Performance Plan — STREET RUSH 3D
+# Performance Plan — Car Race 3D
 
 ## Targets
 

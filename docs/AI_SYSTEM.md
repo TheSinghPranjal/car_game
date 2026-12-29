@@ -1,4 +1,4 @@
-# AI Opponent System — STREET RUSH 3D
+# AI Opponent System — Car Race 3D
 
 ## Requirements
 

@@ -1,4 +1,4 @@
-# Test Plan — STREET RUSH 3D
+# Test Plan — Car Race 3D
 
 ## Automated — Dart (`flutter test`)
 
@@ -10,7 +10,7 @@
 - Rank thresholds and city unlocks.
 - Save: round-trip, checksum fail → backup, corrupt both → new career.
 - Bridge message encode/decode and version reject.
-- Widget: splash shows STREET RUSH 3D and The Lazy Bear Club.
+- Widget: splash shows Car Race 3D and The Lazy Bear Club.
 - Widget: a new player goes from splash to a named career.
 - Widget: every screen at 667×375 and 1194×834 with no overflow.
 - Widget: an upgrade is confirmed, charged once and kept after a double tap.

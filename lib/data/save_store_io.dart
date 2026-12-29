@@ -7,9 +7,25 @@ import 'save_store.dart';
 SaveStore createStore() => FileSaveStore();
 
 class FileSaveStore implements SaveStore {
+  FileSaveStore({this.directory});
+
+  /// Where saves are kept; the app's documents folder when null.
+  final Directory? directory;
+
   Future<File> _file(String key) async {
-    final dir = await getApplicationDocumentsDirectory();
-    return File('${dir.path}/street_rush_$key.json');
+    final dir = directory ?? await getApplicationDocumentsDirectory();
+    final file = File('${dir.path}/car_race_3d_$key.json');
+    // Saves made before the game was renamed move to the new name the first time they are used.
+    final old = File('${dir.path}/street_rush_$key.json');
+    if (!await file.exists() && await old.exists()) {
+      try {
+        await old.rename(file.path);
+      } on FileSystemException {
+        // Another call for the same save may have just moved it.
+        if (!await file.exists()) rethrow;
+      }
+    }
+    return file;
   }
 
   @override

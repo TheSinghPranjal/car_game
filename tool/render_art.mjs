@@ -14,12 +14,12 @@ async function renderCars(openPage, base) {
   // Drawn large and far enough back to hold the whole car and its shadow, then cropped to fit.
   const page = await openPage(1280, 640);
   await page.send("Page.navigate", { url: `${base}index.html?art=1` });
-  await page.until("typeof window.streetRushArt === 'function' && !!window.streetRushReady");
+  await page.until("typeof window.carRaceArt === 'function' && !!window.carRaceReady");
   for (const car of (await json("cars")).cars) {
     // Two layers let the app show any paint: the car in black, and the light that white paint adds.
     const layers = await page.run(`(() => {
-      const black = window.streetRushArt(${JSON.stringify(car.id)}, "#000000", 0.72, 1.15);
-      const white = window.streetRushArt(${JSON.stringify(car.id)}, "#ffffff", 0.72, 1.15);
+      const black = window.carRaceArt(${JSON.stringify(car.id)}, "#000000", 0.72, 1.15);
+      const white = window.carRaceArt(${JSON.stringify(car.id)}, "#ffffff", 0.72, 1.15);
       let [x0, y0, x1, y1] = [black.width, black.height, 0, 0];
       for (let i = 3; i < black.data.length; i += 4) {
         if (black.data[i] < 24) continue;
@@ -75,7 +75,7 @@ async function renderCity(openPage, base, city) {
   const track = view.track || (await json("tracks")).tracks.find((t) => t.cityId === city.id).id;
   const page = await openPage(960, 540);
   await page.send("Page.navigate", { url: `${base}index.html?demo=1&mode=freedrive&auto=1&cycle=0&city=${city.id}&track=${track}&time=${view.time}&car=falcon_gt` });
-  await page.until("window.streetRushDebug?.().state === 'Racing'");
+  await page.until("window.carRaceDebug?.().state === 'Racing'");
   await sleep(view.at * 1000);
   await page.run("document.getElementById('hud').style.visibility = 'hidden'");
   await sleep(200);

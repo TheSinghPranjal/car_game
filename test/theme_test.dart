@@ -35,7 +35,7 @@ void main() {
       startThemeProvider.overrideWithValue(await savedThemeMode(repo)),
     ]);
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const StreetRushApp()));
+    await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const CarRaceApp()));
     return container;
   }
 
